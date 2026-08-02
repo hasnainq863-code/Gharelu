@@ -2,9 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
-import 'package:servly/core/routes/app_routes.dart';
-import '../widgets/auth_divider.dart';
-import '../widgets/auth_footer.dart';
+import '../../../../core/routes/app_routes.dart';
 import '../widgets/auth_header.dart';
 
 class AuthScreen extends StatelessWidget {
@@ -12,14 +10,6 @@ class AuthScreen extends StatelessWidget {
 
   void _openPhoneLogin(BuildContext context) {
     Navigator.pushNamed(context, AppRoutes.phoneLogin);
-  }
-
-  void _openEmailLogin(BuildContext context) {
-    Navigator.pushNamed(context, AppRoutes.login);
-  }
-
-  void _openRegistration(BuildContext context) {
-    Navigator.pushNamed(context, AppRoutes.register);
   }
 
   void _showComingSoon(BuildContext context, String title) {
@@ -46,6 +36,8 @@ class AuthScreen extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 return SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
@@ -80,9 +72,8 @@ class AuthScreen extends StatelessWidget {
                                     ),
                                     borderRadius: BorderRadius.circular(28),
                                     border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.82,
-                                      ),
+                                      color: colorScheme.outlineVariant
+                                          .withValues(alpha: 0.72),
                                     ),
                                     boxShadow: [
                                       BoxShadow(
@@ -96,20 +87,32 @@ class AuthScreen extends StatelessWidget {
                                   ),
                                   child: Column(
                                     children: [
+                                      Text(
+                                        'Continue with your phone number',
+                                        textAlign: TextAlign.center,
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'We’ll send you a one-time verification '
+                                        'code to securely sign in or create your account.',
+                                        textAlign: TextAlign.center,
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              color:
+                                                  colorScheme.onSurfaceVariant,
+                                              height: 1.45,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 22),
                                       _PrimaryAuthButton(
-                                        label: 'Continue with phone',
+                                        label: 'Continue with Phone',
                                         icon: Icons.phone_rounded,
                                         onPressed: () =>
                                             _openPhoneLogin(context),
-                                      ),
-                                      const SizedBox(height: 18),
-                                      const AuthDivider(),
-                                      const SizedBox(height: 18),
-                                      _SecondaryAuthButton(
-                                        label: 'Continue with email',
-                                        icon: Icons.mail_outline_rounded,
-                                        onPressed: () =>
-                                            _openEmailLogin(context),
                                       ),
                                     ],
                                   ),
@@ -117,8 +120,7 @@ class AuthScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 22),
-                            AuthFooter(
-                              onCreateAccount: () => _openRegistration(context),
+                            _LegalFooter(
                               onTermsPressed: () {
                                 _showComingSoon(context, 'Terms of Service');
                               },
@@ -155,19 +157,23 @@ class _PrimaryAuthButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return SizedBox(
       width: double.infinity,
       height: 58,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF2563EB), Color(0xFF3B82F6)],
+          gradient: LinearGradient(
+            colors: [
+              colorScheme.primary,
+              colorScheme.primary.withValues(alpha: 0.82),
+            ],
           ),
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-              color: theme.colorScheme.primary.withValues(alpha: 0.26),
+              color: colorScheme.primary.withValues(alpha: 0.24),
               blurRadius: 24,
               offset: const Offset(0, 12),
             ),
@@ -181,9 +187,10 @@ class _PrimaryAuthButton extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           style: ElevatedButton.styleFrom(
-            foregroundColor: Colors.white,
+            foregroundColor: colorScheme.onPrimary,
             backgroundColor: Colors.transparent,
             shadowColor: Colors.transparent,
+            elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
             ),
@@ -194,37 +201,52 @@ class _PrimaryAuthButton extends StatelessWidget {
   }
 }
 
-class _SecondaryAuthButton extends StatelessWidget {
-  const _SecondaryAuthButton({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
+class _LegalFooter extends StatelessWidget {
+  const _LegalFooter({
+    required this.onTermsPressed,
+    required this.onPrivacyPressed,
   });
 
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
+  final VoidCallback onTermsPressed;
+  final VoidCallback onPrivacyPressed;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
-    return SizedBox(
-      width: double.infinity,
-      height: 58,
-      child: OutlinedButton.icon(
-        onPressed: onPressed,
-        icon: Icon(icon, size: 21),
-        label: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: theme.colorScheme.onSurface,
-          backgroundColor: theme.colorScheme.surface.withValues(alpha: 0.75),
-          side: BorderSide(color: theme.colorScheme.outlineVariant),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+    return Column(
+      children: [
+        Text(
+          'By continuing, you agree to Servly’s',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: colorScheme.onSurfaceVariant,
           ),
         ),
-      ),
+        const SizedBox(height: 4),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 2,
+          children: [
+            TextButton(
+              onPressed: onTermsPressed,
+              child: const Text('Terms of Service'),
+            ),
+            Text(
+              'and',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            TextButton(
+              onPressed: onPrivacyPressed,
+              child: const Text('Privacy Policy'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

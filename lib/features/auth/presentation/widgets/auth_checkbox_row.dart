@@ -16,14 +16,17 @@ class AuthCheckboxRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CheckboxListTile(
-      value: value,
-      enabled: enabled,
-      contentPadding: EdgeInsets.zero,
-      controlAffinity: ListTileControlAffinity.leading,
-      dense: true,
-      title: Text(title),
-      onChanged: onChanged,
+    return Material(
+      type: MaterialType.transparency,
+      child: CheckboxListTile(
+        value: value,
+        enabled: enabled,
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        dense: true,
+        title: Text(title),
+        onChanged: enabled ? onChanged : null,
+      ),
     );
   }
 }

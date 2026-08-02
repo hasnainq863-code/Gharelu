@@ -1,4 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../../domain/entities/auth_user.dart';
+import '../../domain/entities/user_address.dart';
 
 class AuthUserModel extends AuthUser {
   const AuthUserModel({
@@ -8,6 +11,7 @@ class AuthUserModel extends AuthUser {
     super.phoneNumber,
     super.role,
     super.profilePhotoUrl,
+    super.permanentAddress,
     super.isEmailVerified,
     super.isPhoneVerified,
     super.isProfileComplete,
@@ -16,6 +20,8 @@ class AuthUserModel extends AuthUser {
   });
 
   factory AuthUserModel.fromMap(Map<String, dynamic> map) {
+    final addressData = map['permanentAddress'];
+
     return AuthUserModel(
       uid: map['uid'] as String? ?? '',
       fullName: map['fullName'] as String?,
@@ -23,6 +29,9 @@ class AuthUserModel extends AuthUser {
       phoneNumber: map['phoneNumber'] as String?,
       role: map['role'] as String?,
       profilePhotoUrl: map['profilePhotoUrl'] as String?,
+      permanentAddress: addressData is Map
+          ? UserAddress.fromMap(Map<String, dynamic>.from(addressData))
+          : null,
       isEmailVerified: map['isEmailVerified'] as bool? ?? false,
       isPhoneVerified: map['isPhoneVerified'] as bool? ?? false,
       isProfileComplete: map['isProfileComplete'] as bool? ?? false,
@@ -39,6 +48,7 @@ class AuthUserModel extends AuthUser {
       phoneNumber: user.phoneNumber,
       role: user.role,
       profilePhotoUrl: user.profilePhotoUrl,
+      permanentAddress: user.permanentAddress,
       isEmailVerified: user.isEmailVerified,
       isPhoneVerified: user.isPhoneVerified,
       isProfileComplete: user.isProfileComplete,
@@ -55,6 +65,7 @@ class AuthUserModel extends AuthUser {
       'phoneNumber': phoneNumber,
       'role': role,
       'profilePhotoUrl': profilePhotoUrl,
+      'permanentAddress': permanentAddress?.toMap(),
       'isEmailVerified': isEmailVerified,
       'isPhoneVerified': isPhoneVerified,
       'isProfileComplete': isProfileComplete,
@@ -64,6 +75,10 @@ class AuthUserModel extends AuthUser {
   }
 
   static DateTime? _dateTimeFromValue(dynamic value) {
+    if (value is Timestamp) {
+      return value.toDate();
+    }
+
     if (value is DateTime) {
       return value;
     }

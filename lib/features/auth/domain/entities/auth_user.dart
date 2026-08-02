@@ -1,3 +1,5 @@
+import 'user_address.dart';
+
 class AuthUser {
   const AuthUser({
     required this.uid,
@@ -6,6 +8,7 @@ class AuthUser {
     this.phoneNumber,
     this.role,
     this.profilePhotoUrl,
+    this.permanentAddress,
     this.isEmailVerified = false,
     this.isPhoneVerified = false,
     this.isProfileComplete = false,
@@ -19,9 +22,12 @@ class AuthUser {
   final String? phoneNumber;
   final String? role;
   final String? profilePhotoUrl;
+  final UserAddress? permanentAddress;
+
   final bool isEmailVerified;
   final bool isPhoneVerified;
   final bool isProfileComplete;
+
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -32,6 +38,7 @@ class AuthUser {
     String? phoneNumber,
     String? role,
     String? profilePhotoUrl,
+    UserAddress? permanentAddress,
     bool? isEmailVerified,
     bool? isPhoneVerified,
     bool? isProfileComplete,
@@ -45,6 +52,7 @@ class AuthUser {
       phoneNumber: phoneNumber ?? this.phoneNumber,
       role: role ?? this.role,
       profilePhotoUrl: profilePhotoUrl ?? this.profilePhotoUrl,
+      permanentAddress: permanentAddress ?? this.permanentAddress,
       isEmailVerified: isEmailVerified ?? this.isEmailVerified,
       isPhoneVerified: isPhoneVerified ?? this.isPhoneVerified,
       isProfileComplete: isProfileComplete ?? this.isProfileComplete,

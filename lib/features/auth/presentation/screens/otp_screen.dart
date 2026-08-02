@@ -42,15 +42,9 @@ class _OtpScreenState extends State<OtpScreen> {
     _authController = serviceLocator<AuthController>();
     _authController.addListener(_onControllerChanged);
 
-    _otpControllers = List.generate(
-      _otpLength,
-          (_) => TextEditingController(),
-    );
+    _otpControllers = List.generate(_otpLength, (_) => TextEditingController());
 
-    _focusNodes = List.generate(
-      _otpLength,
-          (_) => FocusNode(),
-    );
+    _focusNodes = List.generate(_otpLength, (_) => FocusNode());
 
     _startTimer();
   }
@@ -157,10 +151,7 @@ class _OtpScreenState extends State<OtpScreen> {
     return null;
   }
 
-  void _handleOtpChanged({
-    required String value,
-    required int index,
-  }) {
+  void _handleOtpChanged({required String value, required int index}) {
     if (_authController.errorMessage != null) {
       _authController.clearError();
     }
@@ -192,8 +183,9 @@ class _OtpScreenState extends State<OtpScreen> {
     );
 
     for (var index = 0; index < _otpLength; index++) {
-      _otpControllers[index].text =
-      index < limitedDigits.length ? limitedDigits[index] : '';
+      _otpControllers[index].text = index < limitedDigits.length
+          ? limitedDigits[index]
+          : '';
     }
 
     if (limitedDigits.length == _otpLength) {
@@ -205,10 +197,7 @@ class _OtpScreenState extends State<OtpScreen> {
     setState(() {});
   }
 
-  void _handleBackspace({
-    required KeyEvent event,
-    required int index,
-  }) {
+  void _handleBackspace({required KeyEvent event, required int index}) {
     if (event is! KeyDownEvent) {
       return;
     }
@@ -238,9 +227,7 @@ class _OtpScreenState extends State<OtpScreen> {
       return;
     }
 
-    final isVerified = await _authController.verifyOtp(
-      smsCode: otpCode,
-    );
+    final isVerified = await _authController.verifyOtp(smsCode: otpCode);
 
     if (!mounted) {
       return;
@@ -258,7 +245,7 @@ class _OtpScreenState extends State<OtpScreen> {
     Navigator.pushNamedAndRemoveUntil(
       context,
       AppRoutes.role,
-          (route) => false,
+      (route) => false,
     );
   }
 
@@ -274,9 +261,7 @@ class _OtpScreenState extends State<OtpScreen> {
 
     FocusScope.of(context).unfocus();
 
-    final wasCodeSent = await _authController.sendOtp(
-      phoneNumber: phoneNumber,
-    );
+    final wasCodeSent = await _authController.sendOtp(phoneNumber: phoneNumber);
 
     if (!mounted) {
       return;
@@ -305,10 +290,7 @@ class _OtpScreenState extends State<OtpScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-        ),
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
       );
   }
 
@@ -320,7 +302,8 @@ class _OtpScreenState extends State<OtpScreen> {
 
     return AuthScreenTemplate(
       title: 'Verify Phone Number',
-      subtitle: 'Enter the 6-digit verification code sent to '
+      subtitle:
+          'Enter the 6-digit verification code sent to '
           '$_maskedPhoneNumber.',
       child: AuthForm(
         formKey: _formKey,
@@ -330,7 +313,7 @@ class _OtpScreenState extends State<OtpScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: List.generate(
                 _otpLength,
-                    (index) => Expanded(
+                (index) => Expanded(
                   child: Padding(
                     padding: EdgeInsets.only(
                       right: index == _otpLength - 1 ? 0 : 8,
@@ -338,10 +321,7 @@ class _OtpScreenState extends State<OtpScreen> {
                     child: KeyboardListener(
                       focusNode: FocusNode(),
                       onKeyEvent: (event) {
-                        _handleBackspace(
-                          event: event,
-                          index: index,
-                        );
+                        _handleBackspace(event: event, index: index);
                       },
                       child: TextFormField(
                         controller: _otpControllers[index],
@@ -366,10 +346,7 @@ class _OtpScreenState extends State<OtpScreen> {
                         ],
                         validator: _validateOtpBox,
                         onChanged: (value) {
-                          _handleOtpChanged(
-                            value: value,
-                            index: index,
-                          );
+                          _handleOtpChanged(value: value, index: index);
                         },
                         onFieldSubmitted: (_) {
                           if (index == _otpLength - 1) {
@@ -381,10 +358,7 @@ class _OtpScreenState extends State<OtpScreen> {
                           contentPadding: const EdgeInsets.symmetric(
                             vertical: 18,
                           ),
-                          errorStyle: const TextStyle(
-                            height: 0,
-                            fontSize: 0,
-                          ),
+                          errorStyle: const TextStyle(height: 0, fontSize: 0),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),

@@ -4,22 +4,29 @@ import '../../domain/entities/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../models/auth_user_model.dart';
 import '../services/firebase_auth_service.dart';
+import '../services/firestore_auth_service.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
-  AuthRepositoryImpl({FirebaseAuthService? authService})
-    : _authService = authService ?? FirebaseAuthService();
+  AuthRepositoryImpl({
+    FirebaseAuthService? authService,
+    FirestoreAuthService? firestoreService,
+  }) : _authService = authService ?? FirebaseAuthService(),
+       _firestoreService = firestoreService ?? FirestoreAuthService();
 
   final FirebaseAuthService _authService;
+  final FirestoreAuthService _firestoreService;
 
   @override
   Future<AuthUser?> getCurrentUser() async {
-    final user = _authService.currentUser;
+    final firebaseUser = _authService.currentUser;
 
-    if (user == null) {
+    if (firebaseUser == null) {
       return null;
     }
 
-    return _mapFirebaseUser(user);
+    final firestoreUser = await getUserProfile(firebaseUser.uid);
+
+    return firestoreUser ?? _mapFirebaseUser(firebaseUser);
   }
 
   @override
@@ -45,18 +52,57 @@ class AuthRepositoryImpl implements AuthRepository {
       smsCode: smsCode,
     );
 
-    final user = credential.user;
+    final firebaseUser = credential.user;
 
-    if (user == null) {
+    if (firebaseUser == null) {
       throw StateError('Firebase did not return an authenticated user.');
     }
 
-    return _mapFirebaseUser(user);
+    final existingProfile = await getUserProfile(firebaseUser.uid);
+
+    if (existingProfile != null) {
+      return existingProfile;
+    }
+
+    final newUser = _mapFirebaseUser(firebaseUser);
+
+    await createUserProfile(newUser);
+
+    return newUser;
   }
 
   @override
-  Future<void> signOut() async {
-    await _authService.signOut();
+  Future<bool> userProfileExists(String uid) {
+    return _firestoreService.userExists(uid);
+  }
+
+  @override
+  Future<AuthUser?> getUserProfile(String uid) {
+    return _firestoreService.getUser(uid);
+  }
+
+  @override
+  Future<void> createUserProfile(AuthUser user) async {
+    final model = AuthUserModel.fromEntity(user);
+
+    await _firestoreService.createUser(model);
+  }
+
+  @override
+  Future<void> updateUserProfile(AuthUser user) async {
+    final model = AuthUserModel.fromEntity(user);
+
+    await _firestoreService.updateUser(model);
+  }
+
+  @override
+  Future<void> updateUserRole({required String uid, required String role}) {
+    return _firestoreService.updateUserRole(uid: uid, role: role);
+  }
+
+  @override
+  Future<void> signOut() {
+    return _authService.signOut();
   }
 
   AuthUserModel _mapFirebaseUser(User user) {
@@ -68,8 +114,9 @@ class AuthRepositoryImpl implements AuthRepository {
       profilePhotoUrl: user.photoURL,
       isEmailVerified: user.emailVerified,
       isPhoneVerified: user.phoneNumber != null,
-      createdAt: user.metadata.creationTime,
-      updatedAt: user.metadata.lastSignInTime,
+      isProfileComplete: false,
+      createdAt: user.metadata.creationTime ?? DateTime.now(),
+      updatedAt: user.metadata.lastSignInTime ?? DateTime.now(),
     );
   }
 }

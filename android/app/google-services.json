@@ -12,7 +12,20 @@
           "package_name": "com.syastems.servly"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "902907788712-aii38p1ej13flp80q0kepndvknrg6nn0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.syastems.servly",
+            "certificate_hash": "17f8e9f01d52626820ab21045feeb1042a5cda25"
+          }
+        },
+        {
+          "client_id": "902907788712-4k6q29nmgbj84t4tprprguhsqaie7bk7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBkfsb8VjK0C4UzJxiJdLdDjNawRduiCXo"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "902907788712-4k6q29nmgbj84t4tprprguhsqaie7bk7.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "902907788712-eumqparj4eo0ot0sbot5f0hek8kjhmrt.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.servly"
+              }
+            }
+          ]
         }
       }
     },
@@ -31,7 +56,12 @@
           "package_name": "com.systems.servly"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "902907788712-4k6q29nmgbj84t4tprprguhsqaie7bk7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBkfsb8VjK0C4UzJxiJdLdDjNawRduiCXo"
@@ -39,7 +69,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "902907788712-4k6q29nmgbj84t4tprprguhsqaie7bk7.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "902907788712-eumqparj4eo0ot0sbot5f0hek8kjhmrt.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.servly"
+              }
+            }
+          ]
         }
       }
     }

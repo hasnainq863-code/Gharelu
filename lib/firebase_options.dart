@@ -52,7 +52,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBkfsb8VjK0C4UzJxiJdLdDjNawRduiCXo',
-    appId: '1:902907788712:android:6ee80f4a6de4b92f6e319d',
+    appId: '1:902907788712:android:8d6f5df9a04507166e319d',
     messagingSenderId: '902907788712',
     projectId: 'servly-c4e80',
     storageBucket: 'servly-c4e80.firebasestorage.app',

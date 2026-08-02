@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/routes/app_routes.dart';
 import '../controllers/auth_controller.dart';
-import '../widgets/auth_bottom_text.dart';
 import '../widgets/auth_form.dart';
 import '../widgets/auth_loading_button.dart';
 import '../widgets/auth_screen_template.dart';
@@ -62,7 +61,19 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
   }
 
   String _normalizePhoneInput(String value) {
-    return value.replaceAll(RegExp(r'\D'), '').trim();
+    var digits = value.replaceAll(RegExp(r'\D'), '');
+
+    // Handle a complete Pakistani number such as 923001234567.
+    if (digits.startsWith('92') && digits.length == 12) {
+      digits = digits.substring(2);
+    }
+
+    // Handle a local Pakistani number such as 03001234567.
+    if (digits.startsWith('0') && digits.length == 11) {
+      digits = digits.substring(1);
+    }
+
+    return digits;
   }
 
   String _toPakistaniPhoneNumber(String value) {
@@ -82,9 +93,7 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
 
     final phoneNumber = _toPakistaniPhoneNumber(_phoneController.text);
 
-    final wasCodeSent = await _authController.sendOtp(
-      phoneNumber: phoneNumber,
-    );
+    final wasCodeSent = await _authController.sendOtp(phoneNumber: phoneNumber);
 
     if (!mounted) {
       return;
@@ -99,33 +108,15 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
       return;
     }
 
-    Navigator.pushNamed(
-      context,
-      AppRoutes.otp,
-      arguments: phoneNumber,
-    );
+    Navigator.pushNamed(context, AppRoutes.otp, arguments: phoneNumber);
   }
 
   void _showError(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-        ),
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
       );
-  }
-
-  void _openEmailLogin() {
-    if (_authController.isLoading) {
-      return;
-    }
-
-    Navigator.pushReplacementNamed(
-      context,
-      AppRoutes.login,
-    );
   }
 
   @override
@@ -137,7 +128,7 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
     return AuthScreenTemplate(
       title: 'Continue with Phone',
       subtitle:
-      'Enter your mobile number and we’ll send you a verification code.',
+          'Enter your mobile number and we’ll send you a verification code.',
       child: AuthForm(
         formKey: _formKey,
         children: [
@@ -153,54 +144,49 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
             enabled: !isLoading,
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.done,
-            autofillHints: const [
-              AutofillHints.telephoneNumberNational,
-            ],
+            autofillHints: const [AutofillHints.telephoneNumberNational],
+
+            // +92 is fixed, so the user should type only digits.
             inputFormatters: [
               FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(10),
+              LengthLimitingTextInputFormatter(11),
             ],
+
             validator: _validatePhone,
+
             onChanged: (_) {
               if (_authController.errorMessage != null) {
                 _authController.clearError();
               }
             },
+
             onFieldSubmitted: (_) {
               _sendVerificationCode();
             },
+
             decoration: InputDecoration(
-              hintText: '3XX XXXXXXX',
-              prefixIcon: Container(
-                margin: const EdgeInsets.only(
-                  left: 14,
-                  right: 10,
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer.withValues(
-                    alpha: 0.55,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '+92',
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.w800,
+              hintText: '3001234567',
+
+              prefixIcon: Padding(
+                padding: const EdgeInsets.only(left: 16, right: 10),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    '+92',
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ),
+
               prefixIconConstraints: const BoxConstraints(
-                minWidth: 86,
+                minWidth: 64,
                 minHeight: 48,
               ),
-              suffixIcon: const Icon(
-                Icons.phone_android_rounded,
-              ),
+
+              suffixIcon: const Icon(Icons.phone_android_rounded),
             ),
           ),
           if (_authController.errorMessage != null) ...[
@@ -226,12 +212,6 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
             icon: Icons.arrow_forward_rounded,
             isLoading: isLoading,
             onPressed: _sendVerificationCode,
-          ),
-          const SizedBox(height: 24),
-          AuthBottomText(
-            text: 'Prefer using email?',
-            action: 'Email Login',
-            onTap: _openEmailLogin,
           ),
         ],
       ),
