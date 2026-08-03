@@ -12,6 +12,8 @@ class AuthUser {
     this.isEmailVerified = false,
     this.isPhoneVerified = false,
     this.isProfileComplete = false,
+    this.workerProfileComplete = false,
+    this.verificationStatus,
     this.createdAt,
     this.updatedAt,
   });
@@ -27,6 +29,8 @@ class AuthUser {
   final bool isEmailVerified;
   final bool isPhoneVerified;
   final bool isProfileComplete;
+  final bool workerProfileComplete;
+  final String? verificationStatus;
 
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -42,6 +46,8 @@ class AuthUser {
     bool? isEmailVerified,
     bool? isPhoneVerified,
     bool? isProfileComplete,
+    bool? workerProfileComplete,
+    String? verificationStatus,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -56,6 +62,9 @@ class AuthUser {
       isEmailVerified: isEmailVerified ?? this.isEmailVerified,
       isPhoneVerified: isPhoneVerified ?? this.isPhoneVerified,
       isProfileComplete: isProfileComplete ?? this.isProfileComplete,
+      workerProfileComplete:
+          workerProfileComplete ?? this.workerProfileComplete,
+      verificationStatus: verificationStatus ?? this.verificationStatus,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

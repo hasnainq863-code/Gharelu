@@ -15,6 +15,8 @@ class AuthUserModel extends AuthUser {
     super.isEmailVerified,
     super.isPhoneVerified,
     super.isProfileComplete,
+    super.workerProfileComplete,
+    super.verificationStatus,
     super.createdAt,
     super.updatedAt,
   });
@@ -35,6 +37,8 @@ class AuthUserModel extends AuthUser {
       isEmailVerified: map['isEmailVerified'] as bool? ?? false,
       isPhoneVerified: map['isPhoneVerified'] as bool? ?? false,
       isProfileComplete: map['isProfileComplete'] as bool? ?? false,
+      workerProfileComplete: map['workerProfileComplete'] as bool? ?? false,
+      verificationStatus: map['verificationStatus'] as String?,
       createdAt: _dateTimeFromValue(map['createdAt']),
       updatedAt: _dateTimeFromValue(map['updatedAt']),
     );
@@ -52,6 +56,8 @@ class AuthUserModel extends AuthUser {
       isEmailVerified: user.isEmailVerified,
       isPhoneVerified: user.isPhoneVerified,
       isProfileComplete: user.isProfileComplete,
+      workerProfileComplete: user.workerProfileComplete,
+      verificationStatus: user.verificationStatus,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     );
@@ -69,6 +75,8 @@ class AuthUserModel extends AuthUser {
       'isEmailVerified': isEmailVerified,
       'isPhoneVerified': isPhoneVerified,
       'isProfileComplete': isProfileComplete,
+      'workerProfileComplete': workerProfileComplete,
+      'verificationStatus': verificationStatus,
       'createdAt': createdAt,
       'updatedAt': updatedAt,
     };

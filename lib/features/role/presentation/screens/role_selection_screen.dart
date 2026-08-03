@@ -22,12 +22,18 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   @override
   void initState() {
     super.initState();
-    _authController.addListener(_handleControllerChange);
+
+    _authController.addListener(
+      _handleControllerChange,
+    );
   }
 
   @override
   void dispose() {
-    _authController.removeListener(_handleControllerChange);
+    _authController.removeListener(
+      _handleControllerChange,
+    );
+
     super.dispose();
   }
 
@@ -39,7 +45,9 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
     setState(() {});
   }
 
-  Future<void> _selectRole(String role) async {
+  Future<void> _selectRole(
+      String role,
+      ) async {
     if (_authController.isLoading) {
       return;
     }
@@ -48,7 +56,10 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
       _selectedRole = role;
     });
 
-    final success = await _authController.updateRole(role);
+    final success =
+    await _authController.updateRole(
+      role,
+    );
 
     if (!mounted) {
       return;
@@ -68,20 +79,58 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
         ..showSnackBar(
           SnackBar(
             content: Text(message),
-            behavior: SnackBarBehavior.floating,
+            behavior:
+            SnackBarBehavior.floating,
           ),
         );
 
       return;
     }
 
-    final user = _authController.currentUser;
+    // Reload Firestore profile after role update so routing
+    // uses the latest saved account state.
+    await _authController.refreshUserProfile();
 
-    final route = role == 'worker'
-        ? AppRoutes.worker
-        : user?.isProfileComplete == true
-        ? AppRoutes.customer
-        : AppRoutes.customerProfileSetup;
+    if (!mounted) {
+      return;
+    }
+
+    final user =
+        _authController.currentUser;
+
+    if (user == null) {
+      setState(() {
+        _selectedRole = null;
+      });
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Unable to load your account. Please try again.',
+            ),
+            behavior:
+            SnackBarBehavior.floating,
+          ),
+        );
+
+      return;
+    }
+
+    late final String route;
+
+    if (role == 'worker') {
+      route =
+      user.workerProfileComplete
+          ? AppRoutes.worker
+          : AppRoutes.workerProfileSetup;
+    } else {
+      route =
+      user.isProfileComplete
+          ? AppRoutes.customer
+          : AppRoutes.customerProfileSetup;
+    }
 
     Navigator.pushNamedAndRemoveUntil(
       context,
@@ -91,101 +140,153 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isLoading = _authController.isLoading;
+  Widget build(
+      BuildContext context,
+      ) {
+    final theme =
+    Theme.of(context);
+
+    final isLoading =
+        _authController.isLoading;
 
     return PopScope(
-      canPop: !isLoading,
+      canPop:
+      !isLoading,
       child: Scaffold(
         body: SafeArea(
           child: Stack(
             children: [
               SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
+                physics:
+                const AlwaysScrollableScrollPhysics(),
+                padding:
+                const EdgeInsets.symmetric(
                   horizontal: 24,
                   vertical: 32,
                 ),
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(
+                    constraints:
+                    const BoxConstraints(
                       maxWidth: 620,
                     ),
                     child: Column(
                       crossAxisAlignment:
-                      CrossAxisAlignment.stretch,
+                      CrossAxisAlignment
+                          .stretch,
                       children: [
-                        const SizedBox(height: 24),
-
-                        Icon(
-                          Icons.home_repair_service_rounded,
-                          size: 72,
-                          color: theme.colorScheme.primary,
+                        const SizedBox(
+                          height: 24,
                         ),
 
-                        const SizedBox(height: 20),
+                        Icon(
+                          Icons
+                              .home_repair_service_rounded,
+                          size: 72,
+                          color: theme
+                              .colorScheme
+                              .primary,
+                        ),
+
+                        const SizedBox(
+                          height: 20,
+                        ),
 
                         Text(
                           'Choose Your Role',
-                          textAlign: TextAlign.center,
-                          style:
-                          theme.textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
+                          textAlign:
+                          TextAlign.center,
+                          style: theme
+                              .textTheme
+                              .headlineMedium
+                              ?.copyWith(
+                            fontWeight:
+                            FontWeight
+                                .bold,
                           ),
                         ),
 
-                        const SizedBox(height: 10),
+                        const SizedBox(
+                          height: 10,
+                        ),
 
                         Text(
                           'Select how you want to use Servly.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color:
-                            theme.colorScheme.onSurfaceVariant,
+                          textAlign:
+                          TextAlign.center,
+                          style: theme
+                              .textTheme
+                              .bodyLarge
+                              ?.copyWith(
+                            color: theme
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
 
-                        const SizedBox(height: 40),
+                        const SizedBox(
+                          height: 40,
+                        ),
 
                         RoleCard(
-                          icon: Icons.person_search_rounded,
-                          title: 'Customer',
+                          icon: Icons
+                              .person_search_rounded,
+                          title:
+                          'Customer',
                           description:
                           'Book trusted workers for services at your location.',
                           isLoading:
                           isLoading &&
-                              _selectedRole == 'customer',
+                              _selectedRole ==
+                                  'customer',
                           onTap: () =>
-                              _selectRole('customer'),
+                              _selectRole(
+                                'customer',
+                              ),
                         ),
 
-                        const SizedBox(height: 18),
+                        const SizedBox(
+                          height: 18,
+                        ),
 
                         RoleCard(
-                          icon: Icons.handyman_rounded,
-                          title: 'Worker',
+                          icon:
+                          Icons.handyman_rounded,
+                          title:
+                          'Worker',
                           description:
                           'Provide professional services and earn through Servly.',
                           isLoading:
                           isLoading &&
-                              _selectedRole == 'worker',
+                              _selectedRole ==
+                                  'worker',
                           onTap: () =>
-                              _selectRole('worker'),
+                              _selectRole(
+                                'worker',
+                              ),
                         ),
 
-                        const SizedBox(height: 24),
+                        const SizedBox(
+                          height: 24,
+                        ),
 
                         Text(
                           'You can switch modes later from your profile.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color:
-                            theme.colorScheme.onSurfaceVariant,
+                          textAlign:
+                          TextAlign.center,
+                          style: theme
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
+                            color: theme
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
 
-                        const SizedBox(height: 32),
+                        const SizedBox(
+                          height: 32,
+                        ),
                       ],
                     ),
                   ),
@@ -196,7 +297,10 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                 Positioned.fill(
                   child: AbsorbPointer(
                     child: ColoredBox(
-                      color: theme.colorScheme.surface.withValues(
+                      color: theme
+                          .colorScheme
+                          .surface
+                          .withValues(
                         alpha: 0.45,
                       ),
                     ),

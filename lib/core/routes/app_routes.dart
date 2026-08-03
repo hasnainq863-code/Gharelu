@@ -14,9 +14,12 @@ class AppRoutes {
   static const String role = '/role';
 
   // Home
+
   static const String customerProfileSetup = '/customer-profile-setup';
+  static const String workerProfileSetup = '/worker-profile-setup';
   static const String customer = '/customer';
   static const String worker = '/worker';
+  static const String workerActiveJob = '/worker-active-job';
 
   // Services
   static const String service = '/service';

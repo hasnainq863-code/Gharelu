@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../features/tracking/domain/entities/tracking_arguments.dart';
+import '../features/worker/domain/entities/worker_active_job_arguments.dart';
+import '../features/worker/presentation/screens/worker_active_job_screen.dart';
 import '../features/tracking/presentation/screens/customer_tracking_screen.dart';
 import '../core/routes/app_routes.dart';
 import '../features/booking/domain/entities/worker_search_arguments.dart';
@@ -21,6 +25,7 @@ import '../features/tracking/presentation/screens/worker_tracking_test_screen.da
 import '../features/worker/presentation/screens/worker_home_screen.dart';
 import '../features/worker/domain/entities/worker_job_request.dart';
 import '../features/worker/presentation/screens/send_offer_screen.dart';
+import '../features/profile/presentation/screens/worker_profile_setup_screen.dart';
 
 class AppRouter {
   AppRouter._();
@@ -39,6 +44,11 @@ class AppRouter {
             bookingId: arguments.bookingId,
             workerId: arguments.workerId,
           ),
+          settings,
+        );
+      case AppRoutes.workerProfileSetup:
+        return _route(
+          const WorkerProfileSetupScreen(),
           settings,
         );
 
@@ -102,6 +112,19 @@ class AppRouter {
         }
 
         return _route(BookingDetailsScreen(draft: arguments), settings);
+
+      case AppRoutes.workerActiveJob:
+        final arguments = settings.arguments;
+
+        if (arguments is! WorkerActiveJobArguments) {
+          return _placeholder('Invalid active job request', settings);
+        }
+
+        return _route(
+          WorkerActiveJobScreen(bookingId: arguments.bookingId),
+          settings,
+        );
+
       case AppRoutes.bookingAccepted:
         final arguments = settings.arguments;
 
@@ -121,18 +144,28 @@ class AppRouter {
       case AppRoutes.tracking:
         final arguments = settings.arguments;
 
-        if (arguments is! BookingTrackingArguments) {
-          return _placeholder('Invalid tracking request', settings);
+        if (arguments is BookingTrackingArguments) {
+          return _route(
+            CustomerTrackingScreen(
+              bookingId: arguments.bookingId,
+              draft: arguments.draft,
+              offer: arguments.offer,
+            ),
+            settings,
+          );
         }
 
-        return _route(
-          CustomerTrackingScreen(
-            bookingId: arguments.bookingId,
-            draft: arguments.draft,
-            offer: arguments.offer,
-          ),
-          settings,
-        );
+        if (arguments is ExistingBookingTrackingArguments) {
+          return _route(
+            CustomerTrackingScreen(
+              bookingId: arguments.bookingId,
+              persistedBooking: arguments.booking,
+            ),
+            settings,
+          );
+        }
+
+        return _placeholder('Invalid tracking request', settings);
 
       case AppRoutes.chat:
         return _placeholder('Chat', settings);

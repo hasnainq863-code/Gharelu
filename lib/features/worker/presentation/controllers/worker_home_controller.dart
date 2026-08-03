@@ -69,10 +69,8 @@ class WorkerHomeController extends ChangeNotifier {
       await _startAcceptedOfferListener();
     } else {
       await _stopListening();
-      await _stopAcceptedOfferListener();
 
       _requests.clear();
-      _acceptedOffer = null;
 
       notifyListeners();
     }
@@ -165,10 +163,8 @@ class WorkerHomeController extends ChangeNotifier {
     _isLoading = false;
   }
 
-  Future<void> _stopAcceptedOfferListener() async {
-    await _acceptedOfferSubscription?.cancel();
-
-    _acceptedOfferSubscription = null;
+  Future<void> initialize() async {
+    await _startAcceptedOfferListener();
   }
 
   void removeRequest(String requestId) {
