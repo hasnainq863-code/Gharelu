@@ -8,6 +8,7 @@ enum BookingStatus {
   inProgress,
   completed,
   cancelled,
+  expired,
 }
 
 class Booking {

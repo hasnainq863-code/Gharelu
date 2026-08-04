@@ -5,6 +5,7 @@ import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/common/info_tile.dart';
 import '../../../../shared/widgets/common/premium_info_card.dart';
 import '../../../../shared/widgets/navigation/skip_button.dart';
+import '../../../splash/presentation/controllers/splash_controller.dart';
 import '../controllers/onboarding_controller.dart';
 import '../widgets/onboarding_illustration.dart';
 import '../widgets/premium_indicator.dart';
@@ -20,6 +21,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _pageController = PageController();
 
   int _currentPage = 0;
+  bool _isCompleting = false;
 
   @override
   void dispose() {
@@ -27,8 +29,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  void _goToAuth() {
-    Navigator.pushReplacementNamed(context, AppRoutes.auth);
+  Future<void> _completeOnboarding() async {
+    if (_isCompleting) {
+      return;
+    }
+
+    _isCompleting = true;
+
+    await OnboardingController.markCompleted();
+
+    if (!mounted) {
+      return;
+    }
+
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      SplashController.temporaryDevelopmentBypassEnabled
+          ? AppRoutes.role
+          : AppRoutes.phoneLogin,
+      (route) => false,
+    );
   }
 
   void _nextPage() {
@@ -36,7 +56,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _currentPage == OnboardingController.pages.length - 1;
 
     if (isLastPage) {
-      _goToAuth();
+      _completeOnboarding();
       return;
     }
 
@@ -105,7 +125,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
                         child: Column(
                           children: [
-                            SkipButton(onTap: _goToAuth),
+                            SkipButton(onTap: _completeOnboarding),
                             const SizedBox(height: 6),
                             SizedBox(
                               height: illustrationHeight,

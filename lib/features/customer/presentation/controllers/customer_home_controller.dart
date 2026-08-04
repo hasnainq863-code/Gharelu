@@ -175,7 +175,7 @@ class CustomerHomeController extends ChangeNotifier {
 
             notifyListeners();
           },
-          onError: (Object error) {
+          onError: (Object _) {
             _isActiveBookingLoading = false;
 
             // Do NOT clear _activeBooking here.
@@ -183,7 +183,8 @@ class CustomerHomeController extends ChangeNotifier {
             // A temporary Firestore/network error should not make
             // the app suddenly think the customer has no active
             // booking and allow a second booking.
-            _activeBookingError = error.toString();
+            _activeBookingError =
+                'Unable to refresh booking status. Check your connection and retry.';
 
             notifyListeners();
           },
@@ -212,8 +213,9 @@ class CustomerHomeController extends ChangeNotifier {
     }
 
     final bookingId = activeBookingId;
+    final customerId = _activeBooking?['customerId'] as String?;
 
-    if (bookingId == null) {
+    if (bookingId == null || customerId == null || customerId.trim().isEmpty) {
       _activeBookingError = 'No active booking found.';
 
       notifyListeners();
@@ -229,7 +231,7 @@ class CustomerHomeController extends ChangeNotifier {
     try {
       await _bookingService.cancelBooking(
         bookingId: bookingId,
-        cancelledBy: 'customer',
+        customerId: customerId,
         reason: reason,
       );
 
@@ -240,8 +242,13 @@ class CustomerHomeController extends ChangeNotifier {
       // from the active-booking query automatically.
 
       return true;
-    } catch (error) {
-      _activeBookingError = error.toString();
+    } on BookingServiceException catch (error) {
+      _activeBookingError = error.message;
+
+      return false;
+    } catch (_) {
+      _activeBookingError =
+          'Unable to cancel this booking. Check your connection and retry.';
 
       return false;
     } finally {

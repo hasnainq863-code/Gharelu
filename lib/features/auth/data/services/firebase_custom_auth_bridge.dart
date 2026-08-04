@@ -59,19 +59,17 @@ class FirebaseCustomAuthBridge {
       throw FirebaseCustomAuthBridgeException(
         error.message ?? 'Unable to authenticate with Firebase.',
       );
-    } on FunctionException catch (error) {
-      throw FirebaseCustomAuthBridgeException(
-        error.details?.toString() ??
-            error.reasonPhrase ??
-            'Unable to connect Servly authentication.',
+    } on FunctionException {
+      throw const FirebaseCustomAuthBridgeException(
+        'Unable to connect Servly authentication. Please try again.',
       );
     } catch (error) {
       if (error is FirebaseCustomAuthBridgeException) {
         rethrow;
       }
 
-      throw FirebaseCustomAuthBridgeException(
-        'Unable to authenticate Servly account: $error',
+      throw const FirebaseCustomAuthBridgeException(
+        'Unable to authenticate your Servly account. Please try again.',
       );
     }
   }

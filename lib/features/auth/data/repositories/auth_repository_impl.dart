@@ -8,38 +8,25 @@ import '../services/firebase_custom_auth_bridge.dart';
 import '../services/firestore_auth_service.dart';
 import '../services/supabase_phone_auth_service.dart';
 
-class AuthRepositoryImpl
-    implements AuthRepository {
+class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl({
     FirebaseAuthService? authService,
     FirestoreAuthService? firestoreService,
-    SupabasePhoneAuthService?
-    supabasePhoneAuthService,
-    FirebaseCustomAuthBridge?
-    firebaseAuthBridge,
-  })  : _authService =
-      authService ??
-          FirebaseAuthService(),
-        _firestoreService =
-            firestoreService ??
-                FirestoreAuthService(),
-        _supabasePhoneAuthService =
-            supabasePhoneAuthService ??
-                SupabasePhoneAuthService(),
-        _firebaseAuthBridge =
-            firebaseAuthBridge ??
-                FirebaseCustomAuthBridge();
+    SupabasePhoneAuthService? supabasePhoneAuthService,
+    FirebaseCustomAuthBridge? firebaseAuthBridge,
+  }) : _authService = authService ?? FirebaseAuthService(),
+       _firestoreService = firestoreService ?? FirestoreAuthService(),
+       _supabasePhoneAuthService =
+           supabasePhoneAuthService ?? SupabasePhoneAuthService(),
+       _firebaseAuthBridge = firebaseAuthBridge ?? FirebaseCustomAuthBridge();
 
   final FirebaseAuthService _authService;
 
-  final FirestoreAuthService
-  _firestoreService;
+  final FirestoreAuthService _firestoreService;
 
-  final SupabasePhoneAuthService
-  _supabasePhoneAuthService;
+  final SupabasePhoneAuthService _supabasePhoneAuthService;
 
-  final FirebaseCustomAuthBridge
-  _firebaseAuthBridge;
+  final FirebaseCustomAuthBridge _firebaseAuthBridge;
 
   // ============================================================
   // CURRENT USER
@@ -47,22 +34,23 @@ class AuthRepositoryImpl
 
   @override
   Future<AuthUser?> getCurrentUser() async {
-    final firebaseUser =
-        _authService.currentUser;
+    final firebaseUser = _authService.currentUser;
 
     if (firebaseUser == null) {
       return null;
     }
 
-    final firestoreUser =
-    await getUserProfile(
-      firebaseUser.uid,
-    );
+    final firestoreUser = await getUserProfile(firebaseUser.uid);
 
-    return firestoreUser ??
-        _mapFirebaseUser(
-          firebaseUser,
-        );
+    if (firestoreUser != null) {
+      return firestoreUser;
+    }
+
+    await _signOutAfterMissingProfile();
+
+    throw StateError(
+      'This account needs a Servly identity migration before it can sign in.',
+    );
   }
 
   // ============================================================
@@ -72,23 +60,13 @@ class AuthRepositoryImpl
   @override
   Future<void> sendOtp({
     required String phoneNumber,
-    required void Function(
-        String verificationId,
-        )
-    onCodeSent,
-    required void Function(
-        String message,
-        )
-    onVerificationFailed,
+    required void Function(String verificationId) onCodeSent,
+    required void Function(String message) onVerificationFailed,
   }) async {
-    await _authService
-        .verifyPhoneNumber(
-      phoneNumber:
-      phoneNumber,
-      onCodeSent:
-      onCodeSent,
-      onVerificationFailed:
-      onVerificationFailed,
+    await _authService.verifyPhoneNumber(
+      phoneNumber: phoneNumber,
+      onCodeSent: onCodeSent,
+      onVerificationFailed: onVerificationFailed,
     );
   }
 
@@ -97,40 +75,26 @@ class AuthRepositoryImpl
     required String verificationId,
     required String smsCode,
   }) async {
-    final credential =
-    await _authService.verifyOtp(
-      verificationId:
-      verificationId,
-      smsCode:
-      smsCode,
+    final credential = await _authService.verifyOtp(
+      verificationId: verificationId,
+      smsCode: smsCode,
     );
 
-    final firebaseUser =
-        credential.user;
+    final firebaseUser = credential.user;
 
     if (firebaseUser == null) {
-      throw StateError(
-        'Firebase did not return an authenticated user.',
-      );
+      throw StateError('Firebase did not return an authenticated user.');
     }
 
-    final existingProfile =
-    await getUserProfile(
-      firebaseUser.uid,
-    );
+    final existingProfile = await getUserProfile(firebaseUser.uid);
 
     if (existingProfile != null) {
       return existingProfile;
     }
 
-    final newUser =
-    _mapFirebaseUser(
-      firebaseUser,
-    );
+    final newUser = _mapFirebaseUser(firebaseUser);
 
-    await createUserProfile(
-      newUser,
-    );
+    await createUserProfile(newUser);
 
     return newUser;
   }
@@ -140,13 +104,9 @@ class AuthRepositoryImpl
   // ============================================================
 
   @override
-  Future<bool> phoneAccountExists({
-    required String phoneNumber,
-  }) {
-    return _supabasePhoneAuthService
-        .phoneAccountExists(
-      phoneNumber:
-      phoneNumber,
+  Future<bool> phoneAccountExists({required String phoneNumber}) {
+    return _supabasePhoneAuthService.phoneAccountExists(
+      phoneNumber: phoneNumber,
     );
   }
 
@@ -155,13 +115,9 @@ class AuthRepositoryImpl
   // ============================================================
 
   @override
-  Future<void> sendRegistrationOtp({
-    required String phoneNumber,
-  }) {
-    return _supabasePhoneAuthService
-        .sendRegistrationOtp(
-      phoneNumber:
-      phoneNumber,
+  Future<void> sendRegistrationOtp({required String phoneNumber}) {
+    return _supabasePhoneAuthService.sendRegistrationOtp(
+      phoneNumber: phoneNumber,
     );
   }
 
@@ -170,12 +126,9 @@ class AuthRepositoryImpl
     required String phoneNumber,
     required String otp,
   }) async {
-    await _supabasePhoneAuthService
-        .verifyRegistrationOtp(
-      phoneNumber:
-      phoneNumber,
-      otp:
-      otp,
+    await _supabasePhoneAuthService.verifyRegistrationOtp(
+      phoneNumber: phoneNumber,
+      otp: otp,
     );
   }
 
@@ -184,73 +137,45 @@ class AuthRepositoryImpl
   // ============================================================
 
   @override
-  Future<AuthUser>
-  finishNewPhoneRegistration({
+  Future<AuthUser> finishNewPhoneRegistration({
     required String password,
   }) async {
-    final supabaseUser =
-        _supabasePhoneAuthService
-            .currentUser;
+    final supabaseUser = _supabasePhoneAuthService.currentUser;
 
     if (supabaseUser == null) {
-      throw StateError(
-        'Verified Supabase account was not found.',
-      );
+      throw StateError('Verified Supabase account was not found.');
     }
 
-    await _supabasePhoneAuthService
-        .setPasswordForCurrentUser(
-      password:
-      password,
+    await _supabasePhoneAuthService.setPasswordForCurrentUser(
+      password: password,
+      markRegistrationComplete: true,
     );
 
-    final firebaseUser =
-    await _firebaseAuthBridge
-        .signInFirebaseFromSupabase();
+    final firebaseUser = await _firebaseAuthBridge.signInFirebaseFromSupabase();
 
-    final existingProfile =
-    await getUserProfile(
-      firebaseUser.uid,
-    );
+    final existingProfile = await getUserProfile(firebaseUser.uid);
 
     if (existingProfile != null) {
       return existingProfile;
     }
 
-    final phoneNumber =
-        supabaseUser.phone ??
-            firebaseUser.phoneNumber;
+    final phoneNumber = supabaseUser.phone ?? firebaseUser.phoneNumber;
 
-    final newUser =
-    AuthUserModel(
-      uid:
-      firebaseUser.uid,
-      fullName:
-      firebaseUser.displayName,
-      email:
-      firebaseUser.email,
-      phoneNumber:
-      phoneNumber,
-      profilePhotoUrl:
-      firebaseUser.photoURL,
-      isEmailVerified:
-      firebaseUser.emailVerified,
-      isPhoneVerified:
-      phoneNumber != null &&
-          phoneNumber.isNotEmpty,
-      isProfileComplete:
-      false,
-      workerProfileComplete:
-      false,
-      createdAt:
-      DateTime.now(),
-      updatedAt:
-      DateTime.now(),
+    final newUser = AuthUserModel(
+      uid: firebaseUser.uid,
+      fullName: firebaseUser.displayName,
+      email: firebaseUser.email,
+      phoneNumber: phoneNumber,
+      profilePhotoUrl: firebaseUser.photoURL,
+      isEmailVerified: firebaseUser.emailVerified,
+      isPhoneVerified: phoneNumber != null && phoneNumber.isNotEmpty,
+      isProfileComplete: false,
+      workerProfileComplete: false,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
     );
 
-    await createUserProfile(
-      newUser,
-    );
+    await createUserProfile(newUser);
 
     return newUser;
   }
@@ -260,41 +185,30 @@ class AuthRepositoryImpl
   // ============================================================
 
   @override
-  Future<AuthUser>
-  signInWithPhonePassword({
+  Future<AuthUser> signInWithPhonePassword({
     required String phoneNumber,
     required String password,
   }) async {
-    final response =
-    await _supabasePhoneAuthService
-        .signInWithPassword(
-      phoneNumber:
-      phoneNumber,
-      password:
-      password,
+    final response = await _supabasePhoneAuthService.signInWithPassword(
+      phoneNumber: phoneNumber,
+      password: password,
     );
 
-    final supabaseUser =
-        response.user;
+    final supabaseUser = response.user;
 
     if (supabaseUser == null) {
-      throw StateError(
-        'Supabase did not return an authenticated user.',
-      );
+      throw StateError('Supabase did not return an authenticated user.');
     }
 
-    final firebaseUser =
-    await _firebaseAuthBridge
-        .signInFirebaseFromSupabase();
+    final firebaseUser = await _firebaseAuthBridge.signInFirebaseFromSupabase();
 
-    final profile =
-    await getUserProfile(
-      firebaseUser.uid,
-    );
+    final profile = await getUserProfile(firebaseUser.uid);
 
     if (profile == null) {
+      await _signOutAfterMissingProfile();
+
       throw StateError(
-        'Servly profile was not found for this account.',
+        'This account needs a Servly identity migration before it can sign in.',
       );
     }
 
@@ -306,54 +220,36 @@ class AuthRepositoryImpl
   // ============================================================
 
   @override
-  Future<void>
-  sendPasswordRecoveryOtp({
-    required String phoneNumber,
-  }) {
-    return _supabasePhoneAuthService
-        .sendRecoveryOtp(
-      phoneNumber:
-      phoneNumber,
-    );
+  Future<void> sendPasswordRecoveryOtp({required String phoneNumber}) {
+    return _supabasePhoneAuthService.sendRecoveryOtp(phoneNumber: phoneNumber);
   }
 
   @override
-  Future<void>
-  verifyPasswordRecoveryOtp({
+  Future<void> verifyPasswordRecoveryOtp({
     required String phoneNumber,
     required String otp,
   }) async {
-    await _supabasePhoneAuthService
-        .verifyRecoveryOtp(
-      phoneNumber:
-      phoneNumber,
-      otp:
-      otp,
+    await _supabasePhoneAuthService.verifyRecoveryOtp(
+      phoneNumber: phoneNumber,
+      otp: otp,
     );
   }
 
   @override
-  Future<AuthUser> setRecoveredPassword({
-    required String password,
-  }) async {
-    await _supabasePhoneAuthService
-        .setPasswordForCurrentUser(
-      password:
-      password,
+  Future<AuthUser> setRecoveredPassword({required String password}) async {
+    await _supabasePhoneAuthService.setPasswordForCurrentUser(
+      password: password,
     );
 
-    final firebaseUser =
-    await _firebaseAuthBridge
-        .signInFirebaseFromSupabase();
+    final firebaseUser = await _firebaseAuthBridge.signInFirebaseFromSupabase();
 
-    final profile =
-    await getUserProfile(
-      firebaseUser.uid,
-    );
+    final profile = await getUserProfile(firebaseUser.uid);
 
     if (profile == null) {
+      await _signOutAfterMissingProfile();
+
       throw StateError(
-        'Servly profile was not found.',
+        'This account needs a Servly identity migration before it can sign in.',
       );
     }
 
@@ -365,67 +261,32 @@ class AuthRepositoryImpl
   // ============================================================
 
   @override
-  Future<bool> userProfileExists(
-      String uid,
-      ) {
-    return _firestoreService
-        .userExists(
-      uid,
-    );
+  Future<bool> userProfileExists(String uid) {
+    return _firestoreService.userExists(uid);
   }
 
   @override
-  Future<AuthUser?> getUserProfile(
-      String uid,
-      ) {
-    return _firestoreService
-        .getUser(
-      uid,
-    );
+  Future<AuthUser?> getUserProfile(String uid) {
+    return _firestoreService.getUser(uid);
   }
 
   @override
-  Future<void> createUserProfile(
-      AuthUser user,
-      ) async {
-    final model =
-    AuthUserModel.fromEntity(
-      user,
-    );
+  Future<void> createUserProfile(AuthUser user) async {
+    final model = AuthUserModel.fromEntity(user);
 
-    await _firestoreService
-        .createUser(
-      model,
-    );
+    await _firestoreService.createUser(model);
   }
 
   @override
-  Future<void> updateUserProfile(
-      AuthUser user,
-      ) async {
-    final model =
-    AuthUserModel.fromEntity(
-      user,
-    );
+  Future<void> updateUserProfile(AuthUser user) async {
+    final model = AuthUserModel.fromEntity(user);
 
-    await _firestoreService
-        .updateUser(
-      model,
-    );
+    await _firestoreService.updateUser(model);
   }
 
   @override
-  Future<void> updateUserRole({
-    required String uid,
-    required String role,
-  }) {
-    return _firestoreService
-        .updateUserRole(
-      uid:
-      uid,
-      role:
-      role,
-    );
+  Future<void> updateUserRole({required String uid, required String role}) {
+    return _firestoreService.updateUserRole(uid: uid, role: role);
   }
 
   // ============================================================
@@ -437,18 +298,15 @@ class AuthRepositoryImpl
     Object? firstError;
 
     try {
-      await _supabasePhoneAuthService
-          .signOut();
+      await _supabasePhoneAuthService.signOut();
     } catch (error) {
-      firstError =
-          error;
+      firstError = error;
     }
 
     try {
       await _authService.signOut();
     } catch (error) {
-      firstError ??=
-          error;
+      firstError ??= error;
     }
 
     if (firstError != null) {
@@ -460,34 +318,33 @@ class AuthRepositoryImpl
   // FIREBASE USER MAPPER
   // ============================================================
 
-  AuthUserModel _mapFirebaseUser(
-      User user,
-      ) {
+  AuthUserModel _mapFirebaseUser(User user) {
     return AuthUserModel(
-      uid:
-      user.uid,
-      fullName:
-      user.displayName,
-      email:
-      user.email,
-      phoneNumber:
-      user.phoneNumber,
-      profilePhotoUrl:
-      user.photoURL,
-      isEmailVerified:
-      user.emailVerified,
-      isPhoneVerified:
-      user.phoneNumber != null,
-      isProfileComplete:
-      false,
-      workerProfileComplete:
-      false,
-      createdAt:
-      user.metadata.creationTime ??
-          DateTime.now(),
-      updatedAt:
-      user.metadata.lastSignInTime ??
-          DateTime.now(),
+      uid: user.uid,
+      fullName: user.displayName,
+      email: user.email,
+      phoneNumber: user.phoneNumber,
+      profilePhotoUrl: user.photoURL,
+      isEmailVerified: user.emailVerified,
+      isPhoneVerified: user.phoneNumber != null,
+      isProfileComplete: false,
+      workerProfileComplete: false,
+      createdAt: user.metadata.creationTime ?? DateTime.now(),
+      updatedAt: user.metadata.lastSignInTime ?? DateTime.now(),
     );
+  }
+
+  Future<void> _signOutAfterMissingProfile() async {
+    try {
+      await _supabasePhoneAuthService.signOut();
+    } catch (_) {
+      // Continue so the Firebase session is also cleared.
+    }
+
+    try {
+      await _authService.signOut();
+    } catch (_) {
+      // The controlled migration error remains the actionable result.
+    }
   }
 }

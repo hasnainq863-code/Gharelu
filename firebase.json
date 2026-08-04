@@ -1,1 +1,32 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"servly-c4e80","appId":"1:902907788712:android:8d6f5df9a04507166e319d","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"servly-c4e80","configurations":{"android":"1:902907788712:android:8d6f5df9a04507166e319d","ios":"1:902907788712:ios:08e4a383c920c9816e319d","macos":"1:902907788712:ios:08e4a383c920c9816e319d","web":"1:902907788712:web:c76be20cf5af96826e319d","windows":"1:902907788712:web:8c4facfde6e1ece96e319d"}}}}}}
+{
+  "firestore": {
+    "rules": "firestore.rules.proposed",
+    "indexes": "firestore.indexes.proposed.json"
+  },
+  "storage": {
+    "rules": "storage.rules.proposed"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "servly-c4e80",
+          "appId": "1:902907788712:android:8d6f5df9a04507166e319d",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "servly-c4e80",
+          "configurations": {
+            "android": "1:902907788712:android:8d6f5df9a04507166e319d",
+            "ios": "1:902907788712:ios:08e4a383c920c9816e319d",
+            "macos": "1:902907788712:ios:08e4a383c920c9816e319d",
+            "web": "1:902907788712:web:c76be20cf5af96826e319d",
+            "windows": "1:902907788712:web:8c4facfde6e1ece96e319d"
+          }
+        }
+      }
+    }
+  }
+}

@@ -33,7 +33,17 @@ class FirestoreAuthService {
       return null;
     }
 
-    return AuthUserModel.fromMap(data);
+    Map<String, dynamic> profileData = data;
+    if (data['role'] == 'worker') {
+      final publicProfile = await _firestore
+          .collection('worker_public_profiles')
+          .doc(uid)
+          .get();
+      if (publicProfile.data() case final publicData?) {
+        profileData = {...data, ...publicData};
+      }
+    }
+    return AuthUserModel.fromMap({...profileData, 'uid': document.id});
   }
 
   Future<void> createUser(AuthUserModel user) async {
@@ -41,7 +51,14 @@ class FirestoreAuthService {
   }
 
   Future<void> updateUser(AuthUserModel user) async {
-    await _users.doc(user.uid).update(user.toMap());
+    await _users.doc(user.uid).update({
+      'fullName': user.fullName,
+      'email': user.email,
+      'profilePhotoUrl': user.profilePhotoUrl,
+      'permanentAddress': user.permanentAddress?.toMap(),
+      'isProfileComplete': user.isProfileComplete,
+      'updatedAt': user.updatedAt,
+    });
   }
 
   Future<void> updateUserRole({

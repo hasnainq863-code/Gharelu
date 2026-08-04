@@ -3,9 +3,8 @@ import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
 
 class WorkerDocumentStorageService {
-  WorkerDocumentStorageService({
-    FirebaseStorage? storage,
-  }) : _storage = storage ?? FirebaseStorage.instance;
+  WorkerDocumentStorageService({FirebaseStorage? storage})
+    : _storage = storage ?? FirebaseStorage.instance;
 
   final FirebaseStorage _storage;
 
@@ -28,6 +27,7 @@ class WorkerDocumentStorageService {
       workerId: workerId,
       filePath: filePath,
       fileName: 'cnic',
+      returnStoragePath: true,
     );
   }
 
@@ -39,6 +39,7 @@ class WorkerDocumentStorageService {
       workerId: workerId,
       filePath: filePath,
       fileName: 'selfie',
+      returnStoragePath: true,
     );
   }
 
@@ -46,6 +47,7 @@ class WorkerDocumentStorageService {
     required String workerId,
     required String filePath,
     required String fileName,
+    bool returnStoragePath = false,
   }) async {
     final normalizedWorkerId = workerId.trim();
     final normalizedPath = filePath.trim();
@@ -85,29 +87,25 @@ class WorkerDocumentStorageService {
         },
       );
 
-      final snapshot = await reference.putFile(
-        file,
-        metadata,
-      );
+      final snapshot = await reference.putFile(file, metadata);
 
-      return snapshot.ref.getDownloadURL();
+      return returnStoragePath
+          ? snapshot.ref.fullPath
+          : snapshot.ref.getDownloadURL();
     } on FirebaseException catch (error) {
       throw WorkerDocumentStorageException(
-        error.message ??
-            'Unable to upload worker verification image.',
+        error.message ?? 'Unable to upload worker verification image.',
       );
-    } catch (error) {
-      throw WorkerDocumentStorageException(
-        'Unable to upload worker verification image: $error',
+    } catch (_) {
+      throw const WorkerDocumentStorageException(
+        'Unable to upload worker verification image.',
       );
     }
   }
 }
 
 class WorkerDocumentStorageException implements Exception {
-  const WorkerDocumentStorageException(
-      this.message,
-      );
+  const WorkerDocumentStorageException(this.message);
 
   final String message;
 

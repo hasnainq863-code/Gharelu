@@ -5,6 +5,7 @@ import '../../../../core/routes/app_routes.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../booking/data/services/firestore_offer_service.dart';
 import '../../../booking/domain/entities/worker_offer.dart';
+import '../../../tracking/presentation/controllers/tracking_controller.dart';
 import '../../domain/entities/worker_active_job_arguments.dart';
 import '../../domain/entities/worker_offer_draft.dart';
 import '../controllers/worker_home_controller.dart';
@@ -23,6 +24,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
   late final AuthController _authController;
 
   bool _openingAcceptedJob = false;
+  bool _isSigningOut = false;
   String? _lastAutomaticallyOpenedBookingId;
 
   @override
@@ -34,11 +36,19 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
     _controller = serviceLocator<WorkerHomeController>();
 
     _controller.addListener(_onControllerChanged);
-    _controller.initialize();
+    _initializeWorkerHome();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _openAcceptedJobIfNeeded();
     });
+  }
+
+  Future<void> _initializeWorkerHome() async {
+    await _authController.refreshUserProfile();
+    await _controller.initialize();
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
@@ -127,7 +137,68 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
       );
   }
 
+  Future<void> _signOut() async {
+    if (_isSigningOut || _authController.isLoading) {
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Sign out?'),
+        content: const Text(
+          'You will need your phone number and password to sign in again.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Stay Signed In'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Sign Out'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || confirmed != true) {
+      return;
+    }
+
+    setState(() {
+      _isSigningOut = true;
+    });
+
+    final bookingId = _controller.acceptedOffer?['bookingId'] as String?;
+
+    if (bookingId != null && bookingId.trim().isNotEmpty) {
+      final trackingController = serviceLocator<TrackingController>();
+      await trackingController.stopWorkerTracking(bookingId: bookingId);
+      trackingController.dispose();
+    }
+
+    await _authController.signOut();
+
+    if (!mounted) {
+      return;
+    }
+
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      AppRoutes.phoneLogin,
+      (route) => false,
+    );
+  }
+
   Future<void> _sendOffer(String requestId) async {
+    if (!_controller.isApprovedForWork) {
+      _showMessage(
+        'Your identity must be approved before you can send offers.',
+      );
+      return;
+    }
+
     if (_controller.acceptedOffer != null) {
       _showMessage(
         'You already have an active job. '
@@ -181,25 +252,33 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
       workerName: workerName != null && workerName.isNotEmpty
           ? workerName
           : 'Worker',
-      rating: 4.8,
-      reviewCount: 120,
-      yearsExperience: 5,
+      rating: 0,
+      reviewCount: 0,
+      yearsExperience: currentUser.yearsExperience,
       distanceKm: request.distanceKm,
       estimatedArrivalMinutes: 10,
       price: result.price,
-      isVerified: true,
-      jobsCompleted: 250,
+      isVerified: currentUser.verificationStatus == 'approved',
+      jobsCompleted: 0,
       profilePhotoUrl: currentUser.profilePhotoUrl,
     );
 
     try {
       await _offerService.createOffer(bookingId: request.id, offer: offer);
-    } catch (error) {
+    } on OfferServiceException catch (error) {
       if (!mounted) {
         return;
       }
 
-      _showMessage('Unable to send offer: $error');
+      _showMessage(error.message);
+      return;
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      _showMessage(
+        'Unable to send this offer. Check your connection and retry.',
+      );
       return;
     }
 
@@ -229,18 +308,28 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
 
     final currentUser = _authController.currentUser;
 
-    final isVerificationPending =
-        currentUser?.verificationStatus == 'pending' ||
-        currentUser?.workerProfileComplete == false;
+    final verificationStatus = currentUser?.verificationStatus;
+    final isVerificationPending = verificationStatus == 'pending';
+    final isVerificationRejected = verificationStatus == 'rejected';
+    final needsVerificationProfile =
+        currentUser != null && currentUser.workerProfileComplete == false;
+    final canWork = _controller.isApprovedForWork;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Worker'),
         actions: [
           IconButton(
-            tooltip: 'Notifications',
-            onPressed: () {},
-            icon: const Icon(Icons.notifications_none_rounded),
+            tooltip: 'Sign out',
+            onPressed: _isSigningOut ? null : _signOut,
+            icon: const Icon(Icons.logout_rounded),
+          ),
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: () {
+              Navigator.pushNamed(context, AppRoutes.settings);
+            },
+            icon: const Icon(Icons.settings_outlined),
           ),
         ],
       ),
@@ -248,10 +337,27 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            if (isVerificationPending)
+            if (isVerificationPending ||
+                isVerificationRejected ||
+                needsVerificationProfile)
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-                sliver: SliverToBoxAdapter(child: _VerificationPendingCard()),
+                sliver: SliverToBoxAdapter(
+                  child: _VerificationStatusCard(
+                    status: isVerificationRejected
+                        ? 'rejected'
+                        : isVerificationPending
+                        ? 'pending'
+                        : 'incomplete',
+                    reason: currentUser?.verificationRejectionReason,
+                    onEdit: () {
+                      Navigator.pushNamed(
+                        context,
+                        AppRoutes.workerProfileSetup,
+                      );
+                    },
+                  ),
+                ),
               ),
 
             SliverPadding(
@@ -260,6 +366,7 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
                 child: _AvailabilityCard(
                   isOnline: isOnline,
                   hasActiveJob: hasActiveJob,
+                  isEnabled: canWork,
                   onChanged: _controller.setOnline,
                 ),
               ),
@@ -475,11 +582,13 @@ class _AvailabilityCard extends StatelessWidget {
   const _AvailabilityCard({
     required this.isOnline,
     required this.hasActiveJob,
+    required this.isEnabled,
     required this.onChanged,
   });
 
   final bool isOnline;
   final bool hasActiveJob;
+  final bool isEnabled;
   final ValueChanged<bool> onChanged;
 
   @override
@@ -543,7 +652,7 @@ class _AvailabilityCard extends StatelessWidget {
               ],
             ),
           ),
-          Switch(value: isOnline, onChanged: onChanged),
+          Switch(value: isOnline, onChanged: isEnabled ? onChanged : null),
         ],
       ),
     );
@@ -592,8 +701,16 @@ class _ActiveJobState extends StatelessWidget {
   }
 }
 
-class _VerificationPendingCard extends StatelessWidget {
-  const _VerificationPendingCard();
+class _VerificationStatusCard extends StatelessWidget {
+  const _VerificationStatusCard({
+    required this.status,
+    required this.onEdit,
+    this.reason,
+  });
+
+  final String status;
+  final String? reason;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -607,30 +724,55 @@ class _VerificationPendingCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: colorScheme.tertiary.withValues(alpha: 0.3)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.hourglass_top_rounded, color: colorScheme.tertiary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Verification Pending',
+          Row(
+            children: [
+              Icon(
+                status == 'rejected'
+                    ? Icons.error_outline_rounded
+                    : Icons.hourglass_top_rounded,
+                color: colorScheme.tertiary,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  status == 'rejected'
+                      ? 'Verification Needs Changes'
+                      : status == 'pending'
+                      ? 'Verification Pending'
+                      : 'Complete Verification',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Your profile is under admin review.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            status == 'rejected'
+                ? (reason?.trim().isNotEmpty == true
+                      ? reason!.trim()
+                      : 'Review your details and submit them again.')
+                : status == 'pending'
+                ? 'Your profile is under admin review. You cannot go online yet.'
+                : 'Submit your identity and service details before going online.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colorScheme.onSurfaceVariant,
             ),
           ),
+          if (status != 'pending') ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: onEdit,
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(
+                status == 'rejected' ? 'Correct and Resubmit' : 'Start Setup',
+              ),
+            ),
+          ],
         ],
       ),
     );

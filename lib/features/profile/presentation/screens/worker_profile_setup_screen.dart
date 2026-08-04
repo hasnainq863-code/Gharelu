@@ -86,6 +86,12 @@ class _WorkerProfileSetupScreenState extends State<WorkerProfileSetupScreen> {
 
     final address = user?.permanentAddress;
 
+    _selectedServices.addAll(user?.servicesProvided ?? const <String>[]);
+    if ((user?.yearsExperience ?? 0) > 0) {
+      _experienceYearsController.text = user!.yearsExperience.toString();
+    }
+    _descriptionController.text = user?.experienceDescription ?? '';
+
     if (address != null) {
       _houseController.text = address.houseNumber;
 
@@ -247,7 +253,7 @@ class _WorkerProfileSetupScreenState extends State<WorkerProfileSetupScreen> {
       // STEP 2: UPLOAD CNIC IMAGE
       // ================================================================
 
-      final cnicImageUrl = await _storageService.uploadCnicImage(
+      final cnicStoragePath = await _storageService.uploadCnicImage(
         workerId: currentUser.uid,
         filePath: _cnicImage!.path,
       );
@@ -256,7 +262,7 @@ class _WorkerProfileSetupScreenState extends State<WorkerProfileSetupScreen> {
       // STEP 3: UPLOAD SELFIE
       // ================================================================
 
-      final selfieImageUrl = await _storageService.uploadSelfie(
+      final selfieStoragePath = await _storageService.uploadSelfie(
         workerId: currentUser.uid,
         filePath: _selfieImage!.path,
       );
@@ -265,42 +271,74 @@ class _WorkerProfileSetupScreenState extends State<WorkerProfileSetupScreen> {
       // STEP 4: SAVE WORKER PROFILE TO FIRESTORE
       // ================================================================
 
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(currentUser.uid)
-          .update({
-            'fullName': _nameController.text.trim(),
+      final firestore = FirebaseFirestore.instance;
+      final batch = firestore.batch();
+      batch.update(firestore.collection('users').doc(currentUser.uid), {
+        'fullName': _nameController.text.trim(),
 
-            'phoneNumber': currentUser.phoneNumber,
+        'phoneNumber': currentUser.phoneNumber,
 
-            'profilePhotoUrl': profilePhotoUrl,
+        'profilePhotoUrl': profilePhotoUrl,
 
-            'cnicImageUrl': cnicImageUrl,
+        'permanentAddress': permanentAddress.toMap(),
 
-            'selfieImageUrl': selfieImageUrl,
+        'city': city.trim(),
 
-            'permanentAddress': permanentAddress.toMap(),
+        'servicesProvided': _selectedServices.toList(),
 
-            'city': city.trim(),
+        'yearsExperience': yearsExp,
 
-            'servicesProvided': _selectedServices.toList(),
+        'experienceDescription': _optionalValue(_descriptionController.text),
 
-            'yearsExperience': yearsExp,
+        'workerProfileComplete': true,
 
-            'experienceDescription': _optionalValue(
-              _descriptionController.text,
-            ),
+        'verificationStatus': 'pending',
 
-            'workerProfileComplete': true,
+        'verificationRejectionReason': FieldValue.delete(),
 
-            'verificationStatus': 'pending',
+        'verificationReviewedAt': FieldValue.delete(),
 
-            'isProfileComplete': true,
+        'verificationApprovedAt': FieldValue.delete(),
 
-            'verificationSubmittedAt': FieldValue.serverTimestamp(),
+        'approvedAt': FieldValue.delete(),
 
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
+        'isProfileComplete': true,
+
+        'verificationSubmittedAt': FieldValue.serverTimestamp(),
+
+        'cnicImageUrl': FieldValue.delete(),
+
+        'selfieImageUrl': FieldValue.delete(),
+
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      batch.set(
+        firestore.collection('worker_verifications').doc(currentUser.uid),
+        {
+          'workerId': currentUser.uid,
+          'cnicStoragePath': cnicStoragePath,
+          'selfieStoragePath': selfieStoragePath,
+          'submittedAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+      );
+      batch.set(
+        firestore.collection('worker_public_profiles').doc(currentUser.uid),
+        {
+          'workerId': currentUser.uid,
+          'fullName': _nameController.text.trim(),
+          'profilePhotoUrl': profilePhotoUrl,
+          'servicesProvided': _selectedServices.toList(),
+          'yearsExperience': yearsExp,
+          'verificationStatus': 'pending',
+          'ratingAverage': currentUser.ratingAverage,
+          'ratingTotal': currentUser.ratingTotal,
+          'reviewCount': currentUser.reviewCount,
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+      await batch.commit();
 
       // ================================================================
       // STEP 5: REFRESH LOCAL AUTH USER
@@ -330,12 +368,19 @@ class _WorkerProfileSetupScreenState extends State<WorkerProfileSetupScreen> {
         AppRoutes.worker,
         (route) => false,
       );
-    } catch (error) {
+    } on WorkerDocumentStorageException catch (error) {
       if (!mounted) {
         return;
       }
 
-      _showMessage('Failed to submit worker verification: $error');
+      _showMessage(error.message);
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      _showMessage(
+        'Unable to submit worker verification. Check your connection and retry.',
+      );
     } finally {
       if (mounted) {
         setState(() {

@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 
 class CustomerHeader extends StatelessWidget {
-  const CustomerHeader({required this.customerName, super.key});
+  const CustomerHeader({
+    required this.customerName,
+    required this.onSignOut,
+    required this.onSettings,
+    super.key,
+  });
 
   final String customerName;
+  final VoidCallback onSignOut;
+  final VoidCallback onSettings;
 
   String _greeting() {
     final hour = DateTime.now().hour;
@@ -64,15 +71,22 @@ class CustomerHeader extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
-            onTap: () {},
+            onTap: onSettings,
             child: SizedBox(
               width: 52,
               height: 52,
-              child: Icon(
-                Icons.notifications_none_rounded,
-                color: colorScheme.primary,
-              ),
+              child: Icon(Icons.settings_outlined, color: colorScheme.primary),
             ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Material(
+          color: colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(18),
+          child: IconButton(
+            tooltip: 'Sign out',
+            onPressed: onSignOut,
+            icon: Icon(Icons.logout_rounded, color: colorScheme.primary),
           ),
         ),
       ],

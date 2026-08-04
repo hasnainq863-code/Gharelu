@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/routes/app_routes.dart';
+import '../../domain/entities/auth_flow_arguments.dart';
 import '../controllers/auth_controller.dart';
 import '../widgets/auth_bottom_text.dart';
 import '../widgets/auth_form.dart';
@@ -12,7 +13,9 @@ import '../widgets/auth_loading_button.dart';
 import '../widgets/auth_screen_template.dart';
 
 class OtpScreen extends StatefulWidget {
-  const OtpScreen({super.key});
+  const OtpScreen({required this.arguments, super.key});
+
+  final OtpArguments arguments;
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
@@ -32,11 +35,11 @@ class _OtpScreenState extends State<OtpScreen> {
 
   Timer? _timer;
 
-  String? _phoneNumber;
-
   int _remainingSeconds = _resendDuration;
 
-  bool _argumentsLoaded = false;
+  bool _isResending = false;
+  bool _hasContinued = false;
+  bool _allowPop = false;
 
   @override
   void initState() {
@@ -51,23 +54,6 @@ class _OtpScreenState extends State<OtpScreen> {
     _focusNodes = List.generate(_otpLength, (_) => FocusNode());
 
     _startResendCooldown();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-
-    if (_argumentsLoaded) {
-      return;
-    }
-
-    final arguments = ModalRoute.of(context)?.settings.arguments;
-
-    if (arguments is String && arguments.trim().isNotEmpty) {
-      _phoneNumber = arguments.trim();
-    }
-
-    _argumentsLoaded = true;
   }
 
   @override
@@ -131,10 +117,10 @@ class _OtpScreenState extends State<OtpScreen> {
   }
 
   String get _maskedPhoneNumber {
-    final phoneNumber = _phoneNumber;
+    final phoneNumber = widget.arguments.phoneNumber;
 
-    if (phoneNumber == null || phoneNumber.length < 6) {
-      return phoneNumber ?? 'your phone number';
+    if (phoneNumber.length < 6) {
+      return phoneNumber;
     }
 
     final visibleStart = phoneNumber.substring(0, 3);
@@ -144,7 +130,8 @@ class _OtpScreenState extends State<OtpScreen> {
     return '$visibleStart******$visibleEnd';
   }
 
-  bool get _canResend => _remainingSeconds == 0 && !_authController.isLoading;
+  bool get _canResend =>
+      _remainingSeconds == 0 && !_authController.isLoading && !_isResending;
 
   String? _validateOtpBox(String? value) {
     if (value == null || value.isEmpty) {
@@ -161,6 +148,11 @@ class _OtpScreenState extends State<OtpScreen> {
 
     if (value.length > 1) {
       _handlePastedOtp(value);
+      return;
+    }
+
+    if (value.isEmpty && index > 0) {
+      _focusNodes[index - 1].requestFocus();
       return;
     }
 
@@ -200,22 +192,6 @@ class _OtpScreenState extends State<OtpScreen> {
     setState(() {});
   }
 
-  void _handleBackspace({required KeyEvent event, required int index}) {
-    if (event is! KeyDownEvent) {
-      return;
-    }
-
-    if (event.logicalKey != LogicalKeyboardKey.backspace) {
-      return;
-    }
-
-    if (_otpControllers[index].text.isEmpty && index > 0) {
-      _otpControllers[index - 1].clear();
-
-      _focusNodes[index - 1].requestFocus();
-    }
-  }
-
   Future<void> _verifyOtp() async {
     FocusScope.of(context).unfocus();
 
@@ -229,11 +205,13 @@ class _OtpScreenState extends State<OtpScreen> {
       return;
     }
 
-    if (_authController.isLoading) {
+    if (_authController.isLoading || _hasContinued) {
       return;
     }
 
-    final isVerified = await _authController.verifyOtp(smsCode: otpCode);
+    final isVerified = widget.arguments.mode == AuthOtpMode.registration
+        ? await _authController.verifyRegistrationOtp(otp: otpCode)
+        : await _authController.verifyPasswordRecoveryOtp(otp: otpCode);
 
     if (!mounted) {
       return;
@@ -248,89 +226,44 @@ class _OtpScreenState extends State<OtpScreen> {
       return;
     }
 
-    // Reload the persisted Firestore profile.
-    //
-    // Existing users may already have:
-    // - role
-    // - customer profile
-    // - worker profile
-    // - verification state
-    await _authController.refreshUserProfile();
+    _hasContinued = true;
 
-    if (!mounted) {
-      return;
-    }
-
-    final user = _authController.currentUser;
-
-    if (user == null) {
-      _showMessage('Unable to load your account. Please try again.');
-
-      return;
-    }
-
-    // ============================================================
-    // NO ROLE YET
-    // ============================================================
-
-    final role = user.role?.trim();
-
-    if (role == null || role.isEmpty) {
-      _goTo(AppRoutes.role);
-
-      return;
-    }
-
-    // ============================================================
-    // CUSTOMER
-    // ============================================================
-
-    if (role == 'customer') {
-      if (!user.isProfileComplete) {
-        _goTo(AppRoutes.customerProfileSetup);
-
-        return;
-      }
-
-      _goTo(AppRoutes.customer);
-
-      return;
-    }
-
-    // ============================================================
-    // WORKER
-    // ============================================================
-
-    if (role == 'worker') {
-      if (!user.workerProfileComplete) {
-        _goTo(AppRoutes.workerProfileSetup);
-
-        return;
-      }
-
-      _goTo(AppRoutes.worker);
-
-      return;
-    }
-
-    // Defensive fallback if an invalid role somehow exists.
-    _goTo(AppRoutes.role);
+    Navigator.pushReplacementNamed(
+      context,
+      AppRoutes.passwordSetup,
+      arguments: PasswordSetupArguments(
+        phoneNumber: widget.arguments.phoneNumber,
+        mode: widget.arguments.mode,
+      ),
+    );
   }
 
   Future<void> _resendOtp() async {
-    final phoneNumber = _phoneNumber;
+    final phoneNumber = widget.arguments.phoneNumber;
 
-    if (phoneNumber == null || phoneNumber.isEmpty || !_canResend) {
+    if (phoneNumber.isEmpty || !_canResend) {
       return;
     }
 
     FocusScope.of(context).unfocus();
 
-    final wasCodeSent = await _authController.sendOtp(phoneNumber: phoneNumber);
+    setState(() {
+      _isResending = true;
+    });
+
+    final wasCodeSent = widget.arguments.mode == AuthOtpMode.registration
+        ? await _authController.sendRegistrationOtp(phoneNumber: phoneNumber)
+        : await _authController.sendPasswordRecoveryOtp(
+            phoneNumber: phoneNumber,
+          );
 
     if (!mounted) {
       return;
     }
+
+    setState(() {
+      _isResending = false;
+    });
 
     if (!wasCodeSent) {
       _showMessage(
@@ -352,8 +285,23 @@ class _OtpScreenState extends State<OtpScreen> {
     _showMessage('A new verification code has been sent.');
   }
 
-  void _goTo(String route) {
-    Navigator.pushNamedAndRemoveUntil(context, route, (route) => false);
+  Future<void> _goBack() async {
+    if (_allowPop || _authController.isLoading || _isResending) {
+      return;
+    }
+
+    _authController.clearPendingAuthFlow();
+    setState(() {
+      _allowPop = true;
+    });
+
+    await WidgetsBinding.instance.endOfFrame;
+
+    if (!mounted) {
+      return;
+    }
+
+    Navigator.pop(context);
   }
 
   void _showMessage(String message) {
@@ -374,30 +322,35 @@ class _OtpScreenState extends State<OtpScreen> {
 
     final colorScheme = theme.colorScheme;
 
-    final isLoading = _authController.isLoading;
+    final isLoading = _authController.isLoading || _isResending;
 
-    return AuthScreenTemplate(
-      title: 'Verify Phone Number',
-      subtitle:
-          'Enter the 6-digit verification code sent to $_maskedPhoneNumber.',
-      child: AuthForm(
-        formKey: _formKey,
-        children: [
-          AutofillGroup(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: List.generate(
-                _otpLength,
-                (index) => Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      right: index == _otpLength - 1 ? 0 : 8,
-                    ),
-                    child: KeyboardListener(
-                      focusNode: FocusNode(),
-                      onKeyEvent: (event) {
-                        _handleBackspace(event: event, index: index);
-                      },
+    final isRecovery = widget.arguments.mode == AuthOtpMode.passwordRecovery;
+
+    return PopScope(
+      canPop: _allowPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _goBack();
+        }
+      },
+      child: AuthScreenTemplate(
+        title: isRecovery ? 'Verify Account' : 'Verify Phone Number',
+        subtitle:
+            'Enter the 6-digit verification code sent to $_maskedPhoneNumber.',
+        onBackPressed: _goBack,
+        child: AuthForm(
+          formKey: _formKey,
+          children: [
+            AutofillGroup(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: List.generate(
+                  _otpLength,
+                  (index) => Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: index == _otpLength - 1 ? 0 : 8,
+                      ),
                       child: TextFormField(
                         controller: _otpControllers[index],
                         focusNode: _focusNodes[index],
@@ -444,48 +397,48 @@ class _OtpScreenState extends State<OtpScreen> {
                 ),
               ),
             ),
-          ),
 
-          if (_authController.errorMessage != null) ...[
-            const SizedBox(height: 14),
+            if (_authController.errorMessage != null) ...[
+              const SizedBox(height: 14),
+
+              Text(
+                _authController.errorMessage!,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.error,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 24),
 
             Text(
-              _authController.errorMessage!,
+              'Didn’t receive the verification code?',
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colorScheme.error,
-                fontWeight: FontWeight.w600,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
               ),
             ),
-          ],
 
-          const SizedBox(height: 24),
+            const SizedBox(height: 10),
 
-          Text(
-            'Didn’t receive the verification code?',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
+            AuthBottomText(
+              text: 'No code received?',
+              action: 'Resend Code',
+              onTap: _canResend ? _resendOtp : null,
             ),
-          ),
 
-          const SizedBox(height: 10),
+            const SizedBox(height: 24),
 
-          AuthBottomText(
-            text: 'No code received?',
-            action: 'Resend Code',
-            onTap: _canResend ? _resendOtp : () {},
-          ),
-
-          const SizedBox(height: 24),
-
-          AuthLoadingButton(
-            text: 'Verify and Continue',
-            icon: Icons.verified_rounded,
-            isLoading: isLoading,
-            onPressed: _verifyOtp,
-          ),
-        ],
+            AuthLoadingButton(
+              text: isRecovery ? 'Verify Recovery Code' : 'Verify and Continue',
+              icon: Icons.verified_rounded,
+              isLoading: isLoading,
+              onPressed: _verifyOtp,
+            ),
+          ],
+        ),
       ),
     );
   }

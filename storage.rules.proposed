@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// REVIEW BEFORE DEPLOYMENT. This file is wired in firebase.json but has not
+// been deployed by Codex.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function admin() {
+      return signedIn()
+        && firestore.get(
+          /databases/(default)/documents/users/$(request.auth.uid)
+        ).data.isAdmin == true
+        && firestore.get(
+          /databases/(default)/documents/users/$(request.auth.uid)
+        ).data.accountStatus == 'active';
+    }
+
+    function activeOwner(workerId) {
+      return signedIn()
+        && request.auth.uid == workerId
+        && firestore.get(
+          /databases/(default)/documents/users/$(request.auth.uid)
+        ).data.accountStatus == 'active';
+    }
+
+    match /worker_verification/{workerId}/profile_photo.jpg {
+      allow read: if signedIn();
+      allow write: if activeOwner(workerId)
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    match /worker_verification/{workerId}/{documentName} {
+      allow read: if signedIn() && (request.auth.uid == workerId || admin());
+      allow write: if activeOwner(workerId)
+        && documentName in ['cnic.jpg', 'selfie.jpg']
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

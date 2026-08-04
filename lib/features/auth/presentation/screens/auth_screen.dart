@@ -97,8 +97,8 @@ class AuthScreen extends StatelessWidget {
                                       ),
                                       const SizedBox(height: 8),
                                       Text(
-                                        'We’ll send you a one-time verification '
-                                        'code to securely sign in or create your account.',
+                                        'We’ll securely guide you to password sign-in '
+                                        'or phone verification for a new account.',
                                         textAlign: TextAlign.center,
                                         style: theme.textTheme.bodyMedium
                                             ?.copyWith(

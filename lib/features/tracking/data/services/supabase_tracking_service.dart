@@ -10,6 +10,20 @@ class SupabaseTrackingService {
 
   final SupabaseClient _client;
 
+  Future<bool> syncTrackingSession({required String bookingId}) async {
+    final response = await _client.functions.invoke(
+      'sync-tracking-session',
+      body: {'bookingId': bookingId},
+    );
+    if (response.status < 200 || response.status >= 300) {
+      throw const SupabaseTrackingException(
+        'Live tracking authorization is temporarily unavailable.',
+      );
+    }
+    final data = response.data;
+    return data is Map && data['active'] == true;
+  }
+
   Future<void> updateWorkerLocation(WorkerLocation location) async {
     await _client
         .from(_tableName)
@@ -47,4 +61,13 @@ class SupabaseTrackingService {
   Future<void> removeWorkerLocation({required String bookingId}) async {
     await _client.from(_tableName).delete().eq('booking_id', bookingId);
   }
+}
+
+class SupabaseTrackingException implements Exception {
+  const SupabaseTrackingException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
 }

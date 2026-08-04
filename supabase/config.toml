@@ -256,17 +256,13 @@ otp_expiry = 3600
 
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.
-enable_signup = false
+enable_signup = true
 # If enabled, users need to confirm their phone number before signing in.
-enable_confirmations = false
+enable_confirmations = true
 # Template for sending OTP to users
 template = "Your code is {{ .Code }}"
 # Controls the minimum amount of time that must pass before sending another sms otp.
 max_frequency = "5s"
-
-# Use pre-defined map of phone number to OTP for testing.
-# [auth.sms.test_otp]
-# 4152127777 = "123456"
 
 # Configure logged in session timeouts.
 # [auth.sessions]
@@ -426,7 +422,7 @@ entrypoint = "./functions/check-phone/index.ts"
 
 [functions.firebase-auth-bridge]
 enabled = true
-verify_jwt = false
+verify_jwt = true
 import_map = "./functions/firebase-auth-bridge/deno.json"
 # Uncomment to specify a custom file path to the entrypoint.
 # Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
@@ -434,3 +430,28 @@ entrypoint = "./functions/firebase-auth-bridge/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/firebase-auth-bridge/*.html" ]
+
+[functions.expire-bookings]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/expire-bookings/index.ts"
+
+[functions.dispatch-notifications]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/dispatch-notifications/index.ts"
+
+[functions.process-account-deletions]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/process-account-deletions/index.ts"
+
+[functions.sync-tracking-session]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/sync-tracking-session/index.ts"
+
+[functions.reconcile-tracking-sessions]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/reconcile-tracking-sessions/index.ts"

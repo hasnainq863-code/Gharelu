@@ -1,0 +1,712 @@
+rules_version = '2';
+
+// REVIEW BEFORE DEPLOYMENT. This file is wired in firebase.json but has not
+// been deployed by Codex.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userDocument(userId) {
+      return get(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function currentUser() {
+      return userDocument(request.auth.uid);
+    }
+
+    function activeAccount() {
+      return signedIn()
+        && currentUser().data.accountStatus == 'active';
+    }
+
+    function admin() {
+      return activeAccount() && currentUser().data.isAdmin == true;
+    }
+
+    function approvedWorker() {
+      return activeAccount()
+        && currentUser().data.role == 'worker'
+        && currentUser().data.workerProfileComplete == true
+        && currentUser().data.verificationStatus == 'approved';
+    }
+
+    function bookingParticipant(booking) {
+      return signedIn()
+        && (booking.customerId == request.auth.uid
+          || booking.selectedWorkerId == request.auth.uid);
+    }
+
+    function activeStatus(status) {
+      return status in [
+        'searching',
+        'workerSelected',
+        'workerArriving',
+        'arrived',
+        'inProgress'
+      ];
+    }
+
+    function terminalStatus(status) {
+      return status in ['completed', 'cancelled', 'expired'];
+    }
+
+    function validWorkerTransition(before, after) {
+      return (before == 'workerSelected' && after == 'workerArriving')
+        || (before == 'workerArriving' && after == 'arrived')
+        || (before == 'arrived' && after == 'inProgress')
+        || (before == 'inProgress' && after == 'completed')
+        || (before in ['workerSelected', 'workerArriving', 'arrived']
+          && after == 'cancelled');
+    }
+
+    function ownProfileUpdateAllowed() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'fullName',
+          'email',
+          'phoneNumber',
+          'profilePhotoUrl',
+          'permanentAddress',
+          'city',
+          'role',
+          'servicesProvided',
+          'yearsExperience',
+          'experienceDescription',
+          'workerProfileComplete',
+          'isProfileComplete',
+          'verificationStatus',
+          'verificationRejectionReason',
+          'verificationReviewedAt',
+          'verificationApprovedAt',
+          'approvedAt',
+          'verificationSubmittedAt',
+          'cnicImageUrl',
+          'selfieImageUrl',
+          'notificationPreferences',
+          'updatedAt'
+        ])
+        && request.resource.data.isAdmin == resource.data.isAdmin
+        && request.resource.data.accountStatus == resource.data.accountStatus
+        && request.resource.data.get('ratingAverage', 0)
+          == resource.data.get('ratingAverage', 0)
+        && request.resource.data.get('ratingTotal', 0)
+          == resource.data.get('ratingTotal', 0)
+        && request.resource.data.get('reviewCount', 0)
+          == resource.data.get('reviewCount', 0)
+        && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['role'])
+          || ((resource.data.role == null
+                || resource.data.get('role', '') == '')
+            && request.resource.data.role in ['customer', 'worker']))
+        && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['verificationStatus'])
+          || request.resource.data.verificationStatus == 'pending');
+    }
+
+    function adminProfileUpdateAllowed() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'verificationStatus',
+        'verificationRejectionReason',
+        'reviewedBy',
+        'reviewedAt',
+        'rejectionReason',
+        'verificationReviewedBy',
+        'verificationReviewedAt',
+        'verificationApprovedAt',
+        'approvedAt',
+        'accountStatus',
+        'suspendedAt',
+        'suspendedBy',
+        'suspensionReason',
+        'reactivatedAt',
+        'reactivatedBy',
+        'accountStatusUpdatedBy',
+        'accountStatusUpdatedAt',
+        'updatedAt'
+      ]);
+    }
+
+    match /users/{userId} {
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.isAdmin == false
+        && request.resource.data.accountStatus == 'active'
+        && request.resource.data.get('ratingAverage', 0) == 0
+        && request.resource.data.get('ratingTotal', 0) == 0
+        && request.resource.data.get('reviewCount', 0) == 0;
+
+      allow read: if signedIn() && (request.auth.uid == userId || admin());
+
+      allow update: if (activeAccount()
+          && request.auth.uid == userId
+          && ownProfileUpdateAllowed())
+        || (admin() && adminProfileUpdateAllowed());
+
+      allow delete: if false;
+
+      match /devices/{deviceId} {
+        allow read: if signedIn()
+          && (request.auth.uid == userId || admin());
+        allow create, update: if activeAccount()
+          && request.auth.uid == userId
+          && request.resource.data.token is string
+          && request.resource.data.token.size() > 20
+          && request.resource.data.platform in [
+            'android',
+            'ios',
+            'web',
+            'macos',
+            'windows',
+            'linux',
+            'fuchsia',
+            'unknown'
+          ];
+        allow delete: if signedIn() && request.auth.uid == userId;
+      }
+    }
+
+    function validPublicRatingUpdate(workerId) {
+      let bookingId = request.resource.data.lastRatingBookingId;
+      let review = getAfter(
+        /databases/$(database)/documents/reviews/$(bookingId)
+      );
+      let booking = getAfter(
+        /databases/$(database)/documents/bookings/$(bookingId)
+      );
+      return activeAccount()
+        && request.auth.uid != workerId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'ratingAverage',
+          'ratingTotal',
+          'reviewCount',
+          'lastRatingBookingId',
+          'updatedAt'
+        ])
+        && review.data.customerId == request.auth.uid
+        && review.data.workerId == workerId
+        && review.data.bookingId == bookingId
+        && booking.data.customerId == request.auth.uid
+        && booking.data.selectedWorkerId == workerId
+        && booking.data.status == 'completed'
+        && request.resource.data.ratingTotal
+          == resource.data.get('ratingTotal', 0) + review.data.rating
+        && request.resource.data.reviewCount
+          == resource.data.get('reviewCount', 0) + 1
+        && request.resource.data.ratingAverage
+          == request.resource.data.ratingTotal
+            / request.resource.data.reviewCount;
+    }
+
+    match /worker_public_profiles/{workerId} {
+      allow read: if signedIn();
+
+      allow create: if (activeAccount()
+          && request.auth.uid == workerId
+          && request.resource.data.workerId == workerId
+          && request.resource.data.verificationStatus
+            == getAfter(
+              /databases/$(database)/documents/users/$(workerId)
+            ).data.verificationStatus
+          && request.resource.data.ratingAverage
+            == getAfter(
+              /databases/$(database)/documents/users/$(workerId)
+            ).data.get('ratingAverage', 0)
+          && request.resource.data.ratingTotal
+            == getAfter(
+              /databases/$(database)/documents/users/$(workerId)
+            ).data.get('ratingTotal', 0)
+          && request.resource.data.reviewCount
+            == getAfter(
+              /databases/$(database)/documents/users/$(workerId)
+            ).data.get('reviewCount', 0))
+        || (admin()
+          && request.resource.data.workerId == workerId
+          && request.resource.data.ratingAverage
+            == getAfter(
+              /databases/$(database)/documents/users/$(workerId)
+            ).data.get('ratingAverage', 0)
+          && request.resource.data.ratingTotal
+            == getAfter(
+              /databases/$(database)/documents/users/$(workerId)
+            ).data.get('ratingTotal', 0)
+          && request.resource.data.reviewCount
+            == getAfter(
+              /databases/$(database)/documents/users/$(workerId)
+            ).data.get('reviewCount', 0));
+
+      allow update: if (activeAccount()
+          && request.auth.uid == workerId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'fullName',
+            'profilePhotoUrl',
+            'servicesProvided',
+            'yearsExperience',
+            'verificationStatus',
+            'updatedAt'
+          ])
+          && request.resource.data.workerId == workerId
+          && request.resource.data.verificationStatus == 'pending')
+        || (admin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'fullName',
+            'profilePhotoUrl',
+            'servicesProvided',
+            'yearsExperience',
+            'verificationStatus',
+            'updatedAt'
+          ]))
+        || validPublicRatingUpdate(workerId);
+
+      allow delete: if false;
+    }
+
+    match /worker_verifications/{workerId} {
+      allow read: if signedIn()
+        && (request.auth.uid == workerId || admin());
+      allow create: if activeAccount()
+        && request.auth.uid == workerId
+        && request.resource.data.workerId == workerId
+        && request.resource.data.keys().hasOnly([
+          'workerId',
+          'cnicStoragePath',
+          'selfieStoragePath',
+          'submittedAt',
+          'updatedAt'
+        ]);
+      allow update: if activeAccount()
+        && request.auth.uid == workerId
+        && request.resource.data.workerId == workerId
+        && resource.data.workerId == workerId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'workerId',
+          'cnicStoragePath',
+          'selfieStoragePath',
+          'submittedAt',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /bookings/{bookingId} {
+      allow read: if admin()
+        || bookingParticipant(resource.data)
+        || (approvedWorker() && resource.data.status == 'searching');
+
+      allow create: if activeAccount()
+        && currentUser().data.role == 'customer'
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == 'searching'
+        && request.resource.data.selectedWorkerId == null
+        && request.resource.data.acceptedOfferId == null
+        && request.resource.data.acceptedPrice == null
+        && request.resource.data.finalPrice == null
+        && getAfter(
+          /databases/$(database)/documents/active_booking_guards/$(request.auth.uid)
+        ).data.bookingId == bookingId;
+
+      allow update: if activeAccount() && (
+        (resource.data.customerId == request.auth.uid
+          && resource.data.status == 'searching'
+          && request.resource.data.status == 'workerSelected'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status',
+            'selectedWorkerId',
+            'workerId',
+            'acceptedOfferId',
+            'acceptedPrice',
+            'finalPrice',
+            'workerName',
+            'workerProfilePhotoUrl',
+            'workerRating',
+            'workerReviewCount',
+            'workerVerified',
+            'estimatedArrivalMinutes',
+            'workerSelectedAt',
+            'updatedAt'
+          ])
+          && get(
+            /databases/$(database)/documents/users/$(request.resource.data.selectedWorkerId)
+          ).data.verificationStatus == 'approved'
+          && get(
+            /databases/$(database)/documents/users/$(request.resource.data.selectedWorkerId)
+          ).data.accountStatus == 'active'
+          && getAfter(
+            /databases/$(database)/documents/offers/$(request.resource.data.acceptedOfferId)
+          ).data.status == 'accepted'
+          && getAfter(
+            /databases/$(database)/documents/offers/$(request.resource.data.acceptedOfferId)
+          ).data.bookingId == bookingId
+          && getAfter(
+            /databases/$(database)/documents/offers/$(request.resource.data.acceptedOfferId)
+          ).data.workerId == request.resource.data.selectedWorkerId
+          && request.resource.data.acceptedPrice == getAfter(
+            /databases/$(database)/documents/offers/$(request.resource.data.acceptedOfferId)
+          ).data.price
+          && request.resource.data.finalPrice == request.resource.data.acceptedPrice
+          && getAfter(
+            /databases/$(database)/documents/active_job_guards/$(request.resource.data.selectedWorkerId)
+          ).data.bookingId == bookingId)
+        || (resource.data.customerId == request.auth.uid
+          && resource.data.status in [
+            'searching', 'workerSelected', 'workerArriving', 'arrived'
+          ]
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.cancelledBy == 'customer'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'cancelledBy', 'cancelReason', 'cancelledAt', 'updatedAt'
+          ]))
+        || (resource.data.customerId == request.auth.uid
+          && resource.data.status == 'completed'
+          && request.resource.data.status == 'completed'
+          && resource.data.reviewRating == null
+          && request.resource.data.reviewRating >= 1
+          && request.resource.data.reviewRating <= 5
+          && getAfter(
+            /databases/$(database)/documents/reviews/$(bookingId)
+          ).data.customerId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'reviewRating', 'reviewComment', 'reviewedAt', 'updatedAt'
+          ]))
+        || (resource.data.selectedWorkerId == request.auth.uid
+          && request.resource.data.selectedWorkerId == request.auth.uid
+          && validWorkerTransition(
+            resource.data.status,
+            request.resource.data.status
+          )
+          && (
+            (request.resource.data.status == 'workerArriving'
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'journeyStartedAt', 'updatedAt']))
+            || (request.resource.data.status == 'arrived'
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'arrivedAt', 'updatedAt']))
+            || (request.resource.data.status == 'inProgress'
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'serviceStartedAt', 'updatedAt']))
+            || (request.resource.data.status == 'completed'
+              && request.resource.data.finalPrice
+                == resource.data.acceptedPrice
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'finalPrice', 'completedAt', 'updatedAt']))
+            || (request.resource.data.status == 'cancelled'
+              && request.resource.data.cancelledBy == 'worker'
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly([
+                  'status',
+                  'cancelledBy',
+                  'cancelReason',
+                  'cancelledAt',
+                  'updatedAt'
+                ]))
+          ))
+      );
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        function parentBooking() {
+          return get(/databases/$(database)/documents/bookings/$(bookingId));
+        }
+
+        allow read: if admin() || bookingParticipant(parentBooking().data);
+        allow create: if activeAccount()
+          && bookingParticipant(parentBooking().data)
+          && activeStatus(parentBooking().data.status)
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.bookingId == bookingId
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000;
+        allow update: if activeAccount()
+          && bookingParticipant(parentBooking().data)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['readBy'])
+          && request.auth.uid in request.resource.data.readBy;
+        allow delete: if false;
+      }
+    }
+
+    match /offers/{offerId} {
+      function bookingBefore() {
+        return get(
+          /databases/$(database)/documents/bookings/$(resource.data.bookingId)
+        );
+      }
+
+      function bookingAfter() {
+        return getAfter(
+          /databases/$(database)/documents/bookings/$(resource.data.bookingId)
+        );
+      }
+
+      allow read: if admin()
+        || (signedIn()
+          && (resource.data.workerId == request.auth.uid
+            || bookingBefore().data.customerId == request.auth.uid));
+
+      allow create: if approvedWorker()
+        && request.resource.data.workerId == request.auth.uid
+        && offerId == request.resource.data.bookingId + '_' + request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.isVerified == true
+        && request.resource.data.price > 0
+        && request.resource.data.workerName == getAfter(
+          /databases/$(database)/documents/worker_public_profiles/$(request.auth.uid)
+        ).data.fullName
+        && request.resource.data.rating == getAfter(
+          /databases/$(database)/documents/worker_public_profiles/$(request.auth.uid)
+        ).data.ratingAverage
+        && request.resource.data.reviewCount == getAfter(
+          /databases/$(database)/documents/worker_public_profiles/$(request.auth.uid)
+        ).data.reviewCount
+        && request.resource.data.yearsExperience == getAfter(
+          /databases/$(database)/documents/worker_public_profiles/$(request.auth.uid)
+        ).data.yearsExperience
+        && request.resource.data.profilePhotoUrl == getAfter(
+          /databases/$(database)/documents/worker_public_profiles/$(request.auth.uid)
+        ).data.profilePhotoUrl
+        && getAfter(
+          /databases/$(database)/documents/worker_public_profiles/$(request.auth.uid)
+        ).data.verificationStatus == 'approved'
+        && request.resource.data.jobsCompleted
+          == currentUser().data.get('jobsCompleted', 0)
+        && get(
+          /databases/$(database)/documents/bookings/$(request.resource.data.bookingId)
+        ).data.status == 'searching';
+
+      allow update: if activeAccount() && (
+        (bookingBefore().data.customerId == request.auth.uid
+          && resource.data.status == 'pending'
+          && request.resource.data.status == 'accepted'
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt'])
+          && bookingAfter().data.acceptedOfferId == offerId)
+        || (resource.data.workerId == request.auth.uid
+          && request.resource.data.status in ['completed', 'cancelled']
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt'])
+          && bookingAfter().data.status == request.resource.data.status)
+      );
+      allow delete: if false;
+    }
+
+    match /reviews/{bookingId} {
+      allow read: if signedIn();
+      allow create: if activeAccount()
+        && request.resource.data.bookingId == bookingId
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.workerId != request.auth.uid
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && (request.resource.data.comment == null
+          || (request.resource.data.comment is string
+            && request.resource.data.comment.size() <= 500))
+        && get(
+          /databases/$(database)/documents/bookings/$(bookingId)
+        ).data.customerId == request.auth.uid
+        && get(
+          /databases/$(database)/documents/bookings/$(bookingId)
+        ).data.selectedWorkerId == request.resource.data.workerId
+        && get(
+          /databases/$(database)/documents/bookings/$(bookingId)
+        ).data.status == 'completed';
+      allow update, delete: if false;
+    }
+
+    match /active_booking_guards/{customerId} {
+      allow read: if signedIn()
+        && (request.auth.uid == customerId || admin());
+      allow create, update: if activeAccount()
+        && request.resource.data.customerId == customerId
+        && (
+          (request.auth.uid == customerId
+            && (
+              (request.resource.data.bookingId != null
+                && getAfter(
+                  /databases/$(database)/documents/bookings/$(request.resource.data.bookingId)
+                ).data.customerId == customerId)
+              || (request.resource.data.bookingId == null
+                && terminalStatus(getAfter(
+                  /databases/$(database)/documents/bookings/$(request.resource.data.lastBookingId)
+                ).data.status))
+            ))
+          || (request.resource.data.bookingId == null
+            && getAfter(
+              /databases/$(database)/documents/bookings/$(request.resource.data.lastBookingId)
+            ).data.selectedWorkerId == request.auth.uid
+            && terminalStatus(getAfter(
+              /databases/$(database)/documents/bookings/$(request.resource.data.lastBookingId)
+            ).data.status))
+        );
+      allow delete: if false;
+    }
+
+    match /active_job_guards/{workerId} {
+      allow read: if activeAccount();
+      allow create, update: if activeAccount()
+        && request.resource.data.workerId == workerId
+        && (
+          (request.resource.data.bookingId != null
+            && getAfter(
+              /databases/$(database)/documents/bookings/$(request.resource.data.bookingId)
+            ).data.customerId == request.auth.uid
+            && getAfter(
+              /databases/$(database)/documents/bookings/$(request.resource.data.bookingId)
+            ).data.selectedWorkerId == workerId
+            && getAfter(
+              /databases/$(database)/documents/bookings/$(request.resource.data.bookingId)
+            ).data.status == 'workerSelected')
+          || (request.resource.data.bookingId == null
+            && bookingParticipant(getAfter(
+              /databases/$(database)/documents/bookings/$(request.resource.data.lastBookingId)
+            ).data)
+            && terminalStatus(getAfter(
+              /databases/$(database)/documents/bookings/$(request.resource.data.lastBookingId)
+            ).data.status))
+        );
+      allow delete: if false;
+    }
+
+    match /account_deletion_requests/{userId} {
+      allow create: if activeAccount()
+        && request.auth.uid == userId
+        && request.resource.data.userId == userId
+        && request.resource.data.status == 'pending'
+        && (!exists(
+            /databases/$(database)/documents/active_booking_guards/$(userId)
+          ) || get(
+            /databases/$(database)/documents/active_booking_guards/$(userId)
+          ).data.bookingId == null)
+        && (!exists(
+            /databases/$(database)/documents/active_job_guards/$(userId)
+          ) || get(
+            /databases/$(database)/documents/active_job_guards/$(userId)
+          ).data.bookingId == null);
+      allow read: if signedIn() && (request.auth.uid == userId || admin());
+      allow update, delete: if false;
+    }
+
+    match /complaints/{complaintId} {
+      allow create: if activeAccount()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'open'
+        && bookingParticipant(get(
+          /databases/$(database)/documents/bookings/$(request.resource.data.bookingId)
+        ).data);
+      allow read: if admin()
+        || (signedIn()
+          && (resource.data.customerId == request.auth.uid
+            || resource.data.workerId == request.auth.uid));
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'adminNotes', 'reviewedBy', 'resolvedAt', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    function validNotificationCreate(notificationId) {
+      let data = request.resource.data;
+      let booking = getAfter(
+        /databases/$(database)/documents/bookings/$(data.bookingId)
+      );
+      return data.senderId == request.auth.uid
+        && data.recipientId != request.auth.uid
+        && data.status == 'pending'
+        && data.readAt == null
+        && (
+          (data.type == 'offerReceived'
+            && notificationId == data.bookingId + '_' + data.senderId
+              + '_offerReceived_' + data.recipientId
+            && booking.data.customerId == data.recipientId
+            && getAfter(
+              /databases/$(database)/documents/offers/$(data.bookingId + '_' + data.senderId)
+            ).data.workerId == request.auth.uid)
+          || (data.type == 'offerAccepted'
+            && notificationId == data.bookingId + '_offerAccepted_'
+              + data.recipientId
+            && booking.data.customerId == request.auth.uid
+            && booking.data.selectedWorkerId == data.recipientId
+            && booking.data.status == 'workerSelected')
+          || (data.type == 'workerArriving'
+            && notificationId == data.bookingId + '_workerArriving_'
+              + data.recipientId
+            && booking.data.selectedWorkerId == request.auth.uid
+            && booking.data.customerId == data.recipientId
+            && booking.data.status == 'workerArriving')
+          || (data.type == 'serviceCompleted'
+            && notificationId == data.bookingId + '_serviceCompleted_'
+              + data.recipientId
+            && booking.data.selectedWorkerId == request.auth.uid
+            && booking.data.customerId == data.recipientId
+            && booking.data.status == 'completed')
+          || (data.type == 'bookingCancelled'
+            && notificationId == data.bookingId + '_bookingCancelled_'
+              + data.recipientId
+            && booking.data.status == 'cancelled'
+            && bookingParticipant(booking.data)
+            && data.recipientId in [
+              booking.data.customerId, booking.data.selectedWorkerId
+            ])
+          || (data.type == 'chatMessage'
+            && notificationId == data.data.messageId + '_chatMessage_'
+              + data.recipientId
+            && bookingParticipant(booking.data)
+            && getAfter(
+              /databases/$(database)/documents/bookings/$(data.bookingId)/messages/$(data.data.messageId)
+            ).data.senderId == request.auth.uid
+            && data.recipientId in [
+              booking.data.customerId, booking.data.selectedWorkerId
+            ])
+        );
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if signedIn()
+        && (resource.data.recipientId == request.auth.uid || admin());
+      allow create: if activeAccount()
+        && validNotificationCreate(notificationId);
+      allow update: if activeAccount()
+        && resource.data.recipientId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['readAt']);
+      allow delete: if false;
+    }
+
+    match /notification_events/{eventId} {
+      allow create: if activeAccount()
+        && request.resource.data.type == 'newBooking'
+        && request.resource.data.customerId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && eventId == request.resource.data.bookingId + '_newBooking'
+        && getAfter(
+          /databases/$(database)/documents/bookings/$(request.resource.data.bookingId)
+        ).data.customerId == request.auth.uid
+        && getAfter(
+          /databases/$(database)/documents/bookings/$(request.resource.data.bookingId)
+        ).data.status == 'searching';
+      allow read, update, delete: if false;
+    }
+
+    match /admin_audit_logs/{logId} {
+      allow read: if admin();
+      allow create: if admin()
+        && request.resource.data.adminId == request.auth.uid
+        && request.resource.data.action in [
+          'workerApproved',
+          'workerRejected',
+          'userSuspended',
+          'userReactivated',
+          'complaintResolved',
+          'complaintUpdated'
+        ];
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

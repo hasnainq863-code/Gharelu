@@ -29,6 +29,14 @@ class BookingAcceptedScreen extends StatelessWidget {
     );
   }
 
+  void _goHome(BuildContext context) {
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      AppRoutes.customer,
+      (route) => false,
+    );
+  }
+
   void _openWorkerTrackingTest(BuildContext context) {
     Navigator.pushNamed(
       context,
@@ -47,6 +55,11 @@ class BookingAcceptedScreen extends StatelessWidget {
 
     return PopScope(
       canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _goHome(context);
+        }
+      },
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
@@ -126,7 +139,7 @@ class BookingAcceptedScreen extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     'Development tracking test uses '
-                                    'booking ID: bookingId',
+                                    'booking ID: $bookingId',
                                     style: theme.textTheme.bodyMedium?.copyWith(
                                       color: colorScheme.onSurfaceVariant,
                                       height: 1.4,
@@ -179,6 +192,14 @@ class BookingAcceptedScreen extends StatelessWidget {
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(58),
                         ),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      TextButton.icon(
+                        onPressed: () => _goHome(context),
+                        icon: const Icon(Icons.home_outlined),
+                        label: const Text('Back to Home'),
                       ),
                     ],
                   ),

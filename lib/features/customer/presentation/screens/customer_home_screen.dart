@@ -22,6 +22,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   late final AuthController _authController;
 
   final TextEditingController _searchController = TextEditingController();
+  bool _isSigningOut = false;
 
   @override
   void initState() {
@@ -44,7 +45,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
 
     _searchController.dispose();
 
-    _customerController.stopActiveBookingListener();
+    _customerController.dispose();
 
     super.dispose();
   }
@@ -85,6 +86,52 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       ..showSnackBar(
         SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
       );
+  }
+
+  Future<void> _signOut() async {
+    if (_isSigningOut || _authController.isLoading) {
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Sign out?'),
+        content: const Text(
+          'You will need your phone number and password to sign in again.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Stay Signed In'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Sign Out'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || confirmed != true) {
+      return;
+    }
+
+    setState(() {
+      _isSigningOut = true;
+    });
+
+    await _authController.signOut();
+
+    if (!mounted) {
+      return;
+    }
+
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      AppRoutes.phoneLogin,
+      (route) => false,
+    );
   }
 
   void _openCategory(ServiceCategory category) {
@@ -240,7 +287,13 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
                 sliver: SliverToBoxAdapter(
-                  child: CustomerHeader(customerName: _customerName),
+                  child: CustomerHeader(
+                    customerName: _customerName,
+                    onSignOut: _signOut,
+                    onSettings: () {
+                      Navigator.pushNamed(context, AppRoutes.settings);
+                    },
+                  ),
                 ),
               ),
 

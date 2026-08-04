@@ -141,10 +141,13 @@ Deno.serve(async (req) => {
 
         const users = data?.users ?? [];
 
-        exists = users.some(
-          (user) =>
-            user.phone?.trim() === phone,
-        );
+        exists = users.some((user) => {
+          if (user.phone?.trim() !== phone) {
+            return false;
+          }
+
+          return user.user_metadata?.servlyRegistrationComplete !== false;
+        });
 
         if (exists) {
           break;

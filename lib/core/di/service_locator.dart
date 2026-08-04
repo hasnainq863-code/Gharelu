@@ -2,7 +2,9 @@ import 'package:get_it/get_it.dart';
 
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../features/auth/data/services/firebase_auth_service.dart';
+import '../../features/auth/data/services/firebase_custom_auth_bridge.dart';
 import '../../features/auth/data/services/firestore_auth_service.dart';
+import '../../features/auth/data/services/supabase_phone_auth_service.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/worker/presentation/controllers/worker_home_controller.dart';
@@ -15,15 +17,51 @@ import '../../features/booking/data/services/firestore_offer_service.dart';
 import '../../features/tracking/data/services/supabase_tracking_service.dart';
 import '../../features/tracking/data/services/worker_location_publisher.dart';
 import '../../features/tracking/presentation/controllers/tracking_controller.dart';
+import '../../features/chat/data/services/firestore_chat_service.dart';
+import '../../features/settings/data/services/account_settings_service.dart';
+import '../../features/admin/data/services/firestore_admin_service.dart';
+import '../../features/chat/presentation/controllers/booking_chat_controller.dart';
+import '../../features/notifications/data/services/firestore_notification_service.dart';
+import '../../features/notifications/data/services/push_notification_service.dart';
+import '../../features/notifications/presentation/controllers/notification_coordinator.dart';
 
 final GetIt serviceLocator = GetIt.instance;
 
 Future<void> setupServiceLocator() async {
-  if (!serviceLocator
-      .isRegistered<FirestoreOfferService>()) {
-    serviceLocator
-        .registerLazySingleton<
-        FirestoreOfferService>(
+  if (!serviceLocator.isRegistered<FirestoreNotificationService>()) {
+    serviceLocator.registerLazySingleton<FirestoreNotificationService>(
+      FirestoreNotificationService.new,
+    );
+  }
+  if (!serviceLocator.isRegistered<PushNotificationService>()) {
+    serviceLocator.registerLazySingleton<PushNotificationService>(
+      PushNotificationService.new,
+    );
+  }
+  if (!serviceLocator.isRegistered<AccountSettingsService>()) {
+    serviceLocator.registerLazySingleton<AccountSettingsService>(
+      AccountSettingsService.new,
+    );
+  }
+  if (!serviceLocator.isRegistered<FirestoreAdminService>()) {
+    serviceLocator.registerLazySingleton<FirestoreAdminService>(
+      FirestoreAdminService.new,
+    );
+  }
+  if (!serviceLocator.isRegistered<FirestoreChatService>()) {
+    serviceLocator.registerLazySingleton<FirestoreChatService>(
+      FirestoreChatService.new,
+    );
+  }
+  if (!serviceLocator.isRegistered<BookingChatController>()) {
+    serviceLocator.registerFactory<BookingChatController>(
+      () => BookingChatController(
+        chatService: serviceLocator<FirestoreChatService>(),
+      ),
+    );
+  }
+  if (!serviceLocator.isRegistered<FirestoreOfferService>()) {
+    serviceLocator.registerLazySingleton<FirestoreOfferService>(
       FirestoreOfferService.new,
     );
   }
@@ -36,19 +74,12 @@ Future<void> setupServiceLocator() async {
       FirebaseAuthService.new,
     );
   }
-  if (!serviceLocator
-      .isRegistered<WorkerHomeController>()) {
-    serviceLocator
-        .registerFactory<WorkerHomeController>(
-          () => WorkerHomeController(
-        bookingService:
-        serviceLocator<
-            FirestoreBookingService>(),
-        offerService:
-        serviceLocator<
-            FirestoreOfferService>(),
-        authController:
-        serviceLocator<AuthController>(),
+  if (!serviceLocator.isRegistered<WorkerHomeController>()) {
+    serviceLocator.registerFactory<WorkerHomeController>(
+      () => WorkerHomeController(
+        bookingService: serviceLocator<FirestoreBookingService>(),
+        offerService: serviceLocator<FirestoreOfferService>(),
+        authController: serviceLocator<AuthController>(),
       ),
     );
   }
@@ -74,18 +105,44 @@ Future<void> setupServiceLocator() async {
     );
   }
 
+  if (!serviceLocator.isRegistered<SupabasePhoneAuthService>()) {
+    serviceLocator.registerLazySingleton<SupabasePhoneAuthService>(
+      SupabasePhoneAuthService.new,
+    );
+  }
+
+  if (!serviceLocator.isRegistered<FirebaseCustomAuthBridge>()) {
+    serviceLocator.registerLazySingleton<FirebaseCustomAuthBridge>(
+      FirebaseCustomAuthBridge.new,
+    );
+  }
+
   if (!serviceLocator.isRegistered<AuthRepository>()) {
     serviceLocator.registerLazySingleton<AuthRepository>(
       () => AuthRepositoryImpl(
         authService: serviceLocator<FirebaseAuthService>(),
         firestoreService: serviceLocator<FirestoreAuthService>(),
+        supabasePhoneAuthService: serviceLocator<SupabasePhoneAuthService>(),
+        firebaseAuthBridge: serviceLocator<FirebaseCustomAuthBridge>(),
       ),
     );
   }
 
   if (!serviceLocator.isRegistered<AuthController>()) {
     serviceLocator.registerLazySingleton<AuthController>(
-      () => AuthController(authRepository: serviceLocator<AuthRepository>()),
+      () => AuthController(
+        authRepository: serviceLocator<AuthRepository>(),
+        pushNotificationService: serviceLocator<PushNotificationService>(),
+      ),
+    );
+  }
+
+  if (!serviceLocator.isRegistered<NotificationCoordinator>()) {
+    serviceLocator.registerLazySingleton<NotificationCoordinator>(
+      () => NotificationCoordinator(
+        pushService: serviceLocator<PushNotificationService>(),
+        authController: serviceLocator<AuthController>(),
+      ),
     );
   }
 

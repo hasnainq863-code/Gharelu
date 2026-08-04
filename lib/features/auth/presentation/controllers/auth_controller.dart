@@ -1,34 +1,30 @@
 import 'package:flutter/foundation.dart';
 
 import '../../data/repositories/auth_repository_impl.dart';
+import '../../domain/entities/auth_flow_arguments.dart';
 import '../../domain/entities/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
-import '../../domain/usecases/send_otp.dart';
-import '../../domain/usecases/verify_otp.dart';
 import '../../domain/entities/user_address.dart';
+import '../../../notifications/data/services/push_notification_service.dart';
 
 class AuthController extends ChangeNotifier {
   AuthController({
     AuthRepository? authRepository,
-    SendOtp? sendOtpUseCase,
-    VerifyOtp? verifyOtpUseCase,
-  }) {
+    PushNotificationService? pushNotificationService,
+  }) : _pushNotificationService = pushNotificationService {
     final repository = authRepository ?? AuthRepositoryImpl();
 
     _authRepository = repository;
-    _sendOtpUseCase = sendOtpUseCase ?? SendOtp(repository);
-    _verifyOtpUseCase = verifyOtpUseCase ?? VerifyOtp(repository);
   }
 
   late final AuthRepository _authRepository;
-  late final SendOtp _sendOtpUseCase;
-  late final VerifyOtp _verifyOtpUseCase;
+  final PushNotificationService? _pushNotificationService;
 
   AuthUser? _currentUser;
   bool _isLoading = false;
   String? _errorMessage;
-  String? _verificationId;
   String? _pendingPhoneNumber;
+  AuthOtpMode? _pendingOtpMode;
 
   AuthUser? get currentUser => _currentUser;
 
@@ -36,9 +32,9 @@ class AuthController extends ChangeNotifier {
 
   String? get errorMessage => _errorMessage;
 
-  String? get verificationId => _verificationId;
-
   String? get pendingPhoneNumber => _pendingPhoneNumber;
+
+  AuthOtpMode? get pendingOtpMode => _pendingOtpMode;
 
   bool get isAuthenticated => _currentUser != null;
 
@@ -46,12 +42,6 @@ class AuthController extends ChangeNotifier {
     final role = _currentUser?.role?.trim();
 
     return role != null && role.isNotEmpty;
-  }
-
-  bool get hasVerificationSession {
-    final id = _verificationId?.trim();
-
-    return id != null && id.isNotEmpty;
   }
 
   bool _isValidEmail(String email) {
@@ -70,6 +60,7 @@ class AuthController extends ChangeNotifier {
     _beginOperation();
 
     try {
+      _currentUser = null;
       _currentUser = await _authRepository.getCurrentUser();
     } catch (error) {
       _setError(_messageFromError(error));
@@ -78,7 +69,38 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  Future<bool> sendOtp({required String phoneNumber}) async {
+  Future<bool?> checkPhoneAccount({required String phoneNumber}) async {
+    if (_isLoading) {
+      return null;
+    }
+
+    final normalizedPhoneNumber = phoneNumber.trim();
+
+    if (!_isValidInternationalPhoneNumber(normalizedPhoneNumber)) {
+      _setError('Please enter a valid Pakistani mobile number.');
+      return null;
+    }
+
+    _beginOperation();
+
+    try {
+      final exists = await _authRepository.phoneAccountExists(
+        phoneNumber: normalizedPhoneNumber,
+      );
+
+      _pendingPhoneNumber = normalizedPhoneNumber;
+      _pendingOtpMode = null;
+
+      return exists;
+    } catch (error) {
+      _setError(_messageFromError(error));
+      return null;
+    } finally {
+      _endOperation();
+    }
+  }
+
+  Future<bool> sendRegistrationOtp({required String phoneNumber}) async {
     if (_isLoading) {
       return false;
     }
@@ -86,79 +108,192 @@ class AuthController extends ChangeNotifier {
     final normalizedPhoneNumber = phoneNumber.trim();
 
     if (!_isValidInternationalPhoneNumber(normalizedPhoneNumber)) {
-      _setError('Please enter a valid phone number.');
+      _setError('Please enter a valid Pakistani mobile number.');
       return false;
     }
 
     _beginOperation();
 
-    _verificationId = null;
-    _pendingPhoneNumber = normalizedPhoneNumber;
-
-    var wasCodeSent = false;
-
     try {
-      await _sendOtpUseCase(
+      await _authRepository.sendRegistrationOtp(
         phoneNumber: normalizedPhoneNumber,
-        onCodeSent: (verificationId) {
-          final normalizedVerificationId = verificationId.trim();
-
-          if (normalizedVerificationId.isEmpty) {
-            _verificationId = null;
-            wasCodeSent = false;
-
-            _setError(
-              'Unable to start the verification session. Please try again.',
-            );
-
-            return;
-          }
-
-          _verificationId = normalizedVerificationId;
-          wasCodeSent = true;
-          _errorMessage = null;
-
-          notifyListeners();
-        },
-        onVerificationFailed: (message) {
-          wasCodeSent = false;
-          _verificationId = null;
-
-          _setError(message);
-        },
       );
 
-      if (!wasCodeSent && _errorMessage == null) {
-        _setError('The verification code could not be sent. Please try again.');
-      }
+      _pendingPhoneNumber = normalizedPhoneNumber;
+      _pendingOtpMode = AuthOtpMode.registration;
 
-      return wasCodeSent;
+      return true;
     } catch (error) {
-      _verificationId = null;
       _setError(_messageFromError(error));
-
       return false;
     } finally {
       _endOperation();
     }
   }
 
-  Future<bool> verifyOtp({required String smsCode}) async {
+  Future<bool> verifyRegistrationOtp({required String otp}) async {
+    return _verifySupabaseOtp(otp: otp, mode: AuthOtpMode.registration);
+  }
+
+  Future<bool> completeNewRegistrationWithPassword({
+    required String password,
+  }) async {
     if (_isLoading) {
       return false;
     }
 
-    final currentVerificationId = _verificationId?.trim();
-
-    if (currentVerificationId == null || currentVerificationId.isEmpty) {
-      _setError(
-        'Verification session was not found. Please request a new OTP.',
-      );
-
+    if (_pendingOtpMode != AuthOtpMode.registration) {
+      _setError('Registration verification was not completed.');
       return false;
     }
 
-    final normalizedCode = smsCode.replaceAll(RegExp(r'\D'), '');
+    if (password.length < 8) {
+      _setError('Password must contain at least 8 characters.');
+      return false;
+    }
+
+    _beginOperation();
+
+    try {
+      _currentUser = await _authRepository.finishNewPhoneRegistration(
+        password: password,
+      );
+      _clearPendingState();
+
+      return true;
+    } catch (error) {
+      _setError(_messageFromError(error));
+      return false;
+    } finally {
+      _endOperation();
+    }
+  }
+
+  Future<bool> signInWithPhonePassword({
+    required String phoneNumber,
+    required String password,
+  }) async {
+    if (_isLoading) {
+      return false;
+    }
+
+    final normalizedPhoneNumber = phoneNumber.trim();
+
+    if (!_isValidInternationalPhoneNumber(normalizedPhoneNumber)) {
+      _setError('Please enter a valid Pakistani mobile number.');
+      return false;
+    }
+
+    if (password.isEmpty) {
+      _setError('Please enter your password.');
+      return false;
+    }
+
+    _beginOperation();
+
+    try {
+      _currentUser = await _authRepository.signInWithPhonePassword(
+        phoneNumber: normalizedPhoneNumber,
+        password: password,
+      );
+      _clearPendingState();
+
+      return true;
+    } catch (error) {
+      _currentUser = null;
+      _setError(_messageFromError(error));
+      return false;
+    } finally {
+      _endOperation();
+    }
+  }
+
+  Future<bool> sendPasswordRecoveryOtp({required String phoneNumber}) async {
+    if (_isLoading) {
+      return false;
+    }
+
+    final normalizedPhoneNumber = phoneNumber.trim();
+
+    if (!_isValidInternationalPhoneNumber(normalizedPhoneNumber)) {
+      _setError('Please enter a valid Pakistani mobile number.');
+      return false;
+    }
+
+    _beginOperation();
+
+    try {
+      await _authRepository.sendPasswordRecoveryOtp(
+        phoneNumber: normalizedPhoneNumber,
+      );
+
+      _pendingPhoneNumber = normalizedPhoneNumber;
+      _pendingOtpMode = AuthOtpMode.passwordRecovery;
+
+      return true;
+    } catch (_) {
+      _setError('Unable to send a recovery code. Please try again.');
+      return false;
+    } finally {
+      _endOperation();
+    }
+  }
+
+  Future<bool> verifyPasswordRecoveryOtp({required String otp}) async {
+    return _verifySupabaseOtp(otp: otp, mode: AuthOtpMode.passwordRecovery);
+  }
+
+  Future<bool> setRecoveredPassword({required String password}) async {
+    if (_isLoading) {
+      return false;
+    }
+
+    if (_pendingOtpMode != AuthOtpMode.passwordRecovery) {
+      _setError('Password recovery verification was not completed.');
+      return false;
+    }
+
+    if (password.length < 8) {
+      _setError('Password must contain at least 8 characters.');
+      return false;
+    }
+
+    _beginOperation();
+
+    try {
+      _currentUser = await _authRepository.setRecoveredPassword(
+        password: password,
+      );
+      _clearPendingState();
+
+      return true;
+    } catch (error) {
+      _currentUser = null;
+      _setError(_messageFromError(error));
+      return false;
+    } finally {
+      _endOperation();
+    }
+  }
+
+  Future<bool> _verifySupabaseOtp({
+    required String otp,
+    required AuthOtpMode mode,
+  }) async {
+    if (_isLoading) {
+      return false;
+    }
+
+    final phoneNumber = _pendingPhoneNumber;
+
+    if (phoneNumber == null || _pendingOtpMode != mode) {
+      _setError(
+        'Verification session was not found. Please request a new code.',
+      );
+      return false;
+    }
+
+    final normalizedCode = otp.replaceAll(RegExp(r'\D'), '');
 
     if (normalizedCode.length != 6) {
       _setError('Please enter the complete 6-digit OTP.');
@@ -168,19 +303,21 @@ class AuthController extends ChangeNotifier {
     _beginOperation();
 
     try {
-      final authenticatedUser = await _verifyOtpUseCase(
-        verificationId: currentVerificationId,
-        smsCode: normalizedCode,
-      );
-
-      _currentUser = authenticatedUser;
-      _verificationId = null;
-      _pendingPhoneNumber = null;
+      if (mode == AuthOtpMode.registration) {
+        await _authRepository.verifyRegistrationOtp(
+          phoneNumber: phoneNumber,
+          otp: normalizedCode,
+        );
+      } else {
+        await _authRepository.verifyPasswordRecoveryOtp(
+          phoneNumber: phoneNumber,
+          otp: normalizedCode,
+        );
+      }
 
       return true;
     } catch (error) {
       _setError(_messageFromError(error));
-
       return false;
     } finally {
       _endOperation();
@@ -345,11 +482,15 @@ class AuthController extends ChangeNotifier {
     _beginOperation();
 
     try {
+      final userId = _currentUser?.uid;
+      if (userId != null && userId.isNotEmpty) {
+        try {
+          await _pushNotificationService?.unregisterCurrentDevice(userId);
+        } catch (_) {
+          // Signing out must still succeed if token cleanup is offline.
+        }
+      }
       await _authRepository.signOut();
-
-      _currentUser = null;
-      _verificationId = null;
-      _pendingPhoneNumber = null;
 
       return true;
     } catch (error) {
@@ -357,6 +498,27 @@ class AuthController extends ChangeNotifier {
 
       return false;
     } finally {
+      _currentUser = null;
+      _clearPendingState();
+      _endOperation();
+    }
+  }
+
+  Future<void> cancelPendingAuthFlow() async {
+    if (_isLoading) {
+      return;
+    }
+
+    _beginOperation();
+
+    try {
+      await _authRepository.signOut();
+    } catch (_) {
+      // Both providers were attempted by the repository. The pending local
+      // flow must still be discarded so registration can be restarted.
+    } finally {
+      _currentUser = null;
+      _clearPendingState();
       _endOperation();
     }
   }
@@ -370,24 +532,19 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void clearVerificationSession() {
-    final hasSessionData =
-        _verificationId != null || _pendingPhoneNumber != null;
-
-    if (!hasSessionData) {
+  void clearPendingAuthFlow() {
+    if (_pendingPhoneNumber == null && _pendingOtpMode == null) {
       return;
     }
 
-    _verificationId = null;
     _pendingPhoneNumber = null;
-
+    _pendingOtpMode = null;
     notifyListeners();
   }
 
   void reset() {
     _currentUser = null;
-    _verificationId = null;
-    _pendingPhoneNumber = null;
+    _clearPendingState();
     _errorMessage = null;
     _isLoading = false;
 
@@ -425,6 +582,11 @@ class AuthController extends ChangeNotifier {
     return RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phoneNumber);
   }
 
+  void _clearPendingState() {
+    _pendingPhoneNumber = null;
+    _pendingOtpMode = null;
+  }
+
   String _messageFromError(Object error) {
     var message = error.toString().trim();
 
@@ -440,10 +602,30 @@ class AuthController extends ChangeNotifier {
       }
     }
 
-    if (message.isEmpty) {
-      return 'Something went wrong. Please try again.';
+    final lowerMessage = message.toLowerCase();
+
+    if (lowerMessage.contains('invalid login credentials') ||
+        lowerMessage.contains('invalid credentials')) {
+      return 'Phone number or password is incorrect.';
     }
 
-    return message;
+    if (lowerMessage.contains('otp') ||
+        lowerMessage.contains('token has expired') ||
+        lowerMessage.contains('token is invalid')) {
+      return 'The verification code is incorrect or has expired.';
+    }
+
+    if (lowerMessage.contains('too many') ||
+        lowerMessage.contains('rate limit')) {
+      return 'Too many attempts. Please try again later.';
+    }
+
+    if (lowerMessage.contains('socket') ||
+        lowerMessage.contains('network') ||
+        lowerMessage.contains('failed host lookup')) {
+      return 'Unable to connect. Check your internet connection and try again.';
+    }
+
+    return 'Unable to complete authentication. Please try again.';
   }
 }

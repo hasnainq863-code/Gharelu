@@ -6,25 +6,24 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../booking/data/services/firestore_booking_service.dart';
 import '../../../booking/data/services/firestore_offer_service.dart';
 import '../../domain/entities/worker_job_request.dart';
+import '../../domain/worker_eligibility.dart';
 
 class WorkerHomeController extends ChangeNotifier {
   WorkerHomeController({
     required FirestoreBookingService bookingService,
     required FirestoreOfferService offerService,
     required AuthController authController,
-  })  : _bookingService = bookingService,
-        _offerService = offerService,
-        _authController = authController;
+  }) : _bookingService = bookingService,
+       _offerService = offerService,
+       _authController = authController;
 
   final FirestoreBookingService _bookingService;
   final FirestoreOfferService _offerService;
   final AuthController _authController;
 
-  StreamSubscription<List<WorkerJobRequest>>?
-  _requestSubscription;
+  StreamSubscription<List<WorkerJobRequest>>? _requestSubscription;
 
-  StreamSubscription<Map<String, dynamic>?>?
-  _acceptedOfferSubscription;
+  StreamSubscription<Map<String, dynamic>?>? _acceptedOfferSubscription;
 
   bool _isOnline = false;
   bool _isLoading = false;
@@ -41,20 +40,34 @@ class WorkerHomeController extends ChangeNotifier {
 
   String? get errorMessage => _errorMessage;
 
-  Map<String, dynamic>? get acceptedOffer =>
-      _acceptedOffer;
+  Map<String, dynamic>? get acceptedOffer => _acceptedOffer;
 
   List<WorkerJobRequest> get requests =>
-      List<WorkerJobRequest>.unmodifiable(
-        _requests,
-      );
+      List<WorkerJobRequest>.unmodifiable(_requests);
 
   bool get hasRequests => _requests.isNotEmpty;
 
-  bool get hasAcceptedOffer =>
-      _acceptedOffer != null;
+  bool get hasAcceptedOffer => _acceptedOffer != null;
+
+  bool get isApprovedForWork {
+    final user = _authController.currentUser;
+    return WorkerEligibility.canWork(
+      profileComplete: user?.workerProfileComplete == true,
+      verificationStatus: user?.verificationStatus,
+      accountStatus: user?.accountStatus ?? 'active',
+    );
+  }
 
   Future<void> setOnline(bool value) async {
+    if (value && !isApprovedForWork) {
+      _isOnline = false;
+      _errorMessage = _authController.currentUser?.accountStatus == 'suspended'
+          ? 'Your worker account is suspended. Contact support for help.'
+          : 'Your identity must be approved before you can go online.';
+      notifyListeners();
+      return;
+    }
+
     if (_isOnline == value) {
       return;
     }
@@ -84,10 +97,8 @@ class WorkerHomeController extends ChangeNotifier {
 
     notifyListeners();
 
-    _requestSubscription = _bookingService
-        .watchSearchingJobRequests()
-        .listen(
-          (requests) {
+    _requestSubscription = _bookingService.watchSearchingJobRequests().listen(
+      (requests) {
         _requests
           ..clear()
           ..addAll(requests);
@@ -97,9 +108,10 @@ class WorkerHomeController extends ChangeNotifier {
 
         notifyListeners();
       },
-      onError: (Object error) {
+      onError: (Object _) {
         _isLoading = false;
-        _errorMessage = error.toString();
+        _errorMessage =
+            'Unable to refresh service requests. Check your connection and retry.';
 
         notifyListeners();
       },
@@ -109,38 +121,28 @@ class WorkerHomeController extends ChangeNotifier {
   Future<void> _startAcceptedOfferListener() async {
     await _acceptedOfferSubscription?.cancel();
 
-    final workerId =
-        _authController.currentUser?.uid;
+    final workerId = _authController.currentUser?.uid;
 
-    if (workerId == null ||
-        workerId.trim().isEmpty) {
+    if (workerId == null || workerId.trim().isEmpty) {
       _errorMessage =
-      'Unable to listen for accepted jobs because the worker account is not available.';
+          'Unable to listen for accepted jobs because the worker account is not available.';
 
       notifyListeners();
 
       return;
     }
 
-    _acceptedOfferSubscription =
-        _offerService
-            .watchAcceptedOfferForWorker(
-          workerId: workerId,
-        )
-            .listen(
-              (offer) {
+    _acceptedOfferSubscription = _offerService
+        .watchAcceptedOfferForWorker(workerId: workerId)
+        .listen(
+          (offer) {
             _acceptedOffer = offer;
 
             if (offer != null) {
-              final bookingId =
-              offer['bookingId'] as String?;
+              final bookingId = offer['bookingId'] as String?;
 
-              if (bookingId != null &&
-                  bookingId.isNotEmpty) {
-                _requests.removeWhere(
-                      (request) =>
-                  request.id == bookingId,
-                );
+              if (bookingId != null && bookingId.isNotEmpty) {
+                _requests.removeWhere((request) => request.id == bookingId);
               }
             }
 
@@ -148,8 +150,9 @@ class WorkerHomeController extends ChangeNotifier {
 
             notifyListeners();
           },
-          onError: (Object error) {
-            _errorMessage = error.toString();
+          onError: (Object _) {
+            _errorMessage =
+                'Unable to refresh the active job. Your last known job remains protected.';
 
             notifyListeners();
           },
@@ -164,20 +167,19 @@ class WorkerHomeController extends ChangeNotifier {
   }
 
   Future<void> initialize() async {
+    if (!isApprovedForWork && _isOnline) {
+      await setOnline(false);
+    }
     await _startAcceptedOfferListener();
   }
 
   void removeRequest(String requestId) {
-    _requests.removeWhere(
-          (request) => request.id == requestId,
-    );
+    _requests.removeWhere((request) => request.id == requestId);
 
     notifyListeners();
   }
 
-  WorkerJobRequest? requestById(
-      String requestId,
-      ) {
+  WorkerJobRequest? requestById(String requestId) {
     for (final request in _requests) {
       if (request.id == requestId) {
         return request;

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/di/service_locator.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/worker_job_request.dart';
 import '../../domain/entities/worker_offer_draft.dart';
 
@@ -66,20 +68,32 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
       _isSubmitting = true;
     });
 
+    final workerId = serviceLocator<AuthController>().currentUser?.uid;
+
+    if (workerId == null || workerId.trim().isEmpty) {
+      setState(() {
+        _isSubmitting = false;
+      });
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Worker account not found. Please sign in again.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
+
     final price = double.parse(_priceController.text.trim());
 
     final draft = WorkerOfferDraft(
       requestId: widget.request.id,
-      workerId: 'test_worker_001',
+      workerId: workerId,
       price: price,
       createdAt: DateTime.now(),
     );
-
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-
-    if (!mounted) {
-      return;
-    }
 
     Navigator.pop(context, draft);
   }

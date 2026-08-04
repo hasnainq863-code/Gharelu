@@ -8,6 +8,8 @@ class PasswordField extends StatefulWidget {
     this.textInputAction,
     this.validator,
     this.onFieldSubmitted,
+    this.onChanged,
+    this.autofillHints = const [AutofillHints.password],
     this.enabled = true,
     super.key,
   });
@@ -18,6 +20,8 @@ class PasswordField extends StatefulWidget {
   final TextInputAction? textInputAction;
   final String? Function(String?)? validator;
   final ValueChanged<String>? onFieldSubmitted;
+  final ValueChanged<String>? onChanged;
+  final Iterable<String>? autofillHints;
   final bool enabled;
 
   @override
@@ -44,7 +48,8 @@ class _PasswordFieldState extends State<PasswordField> {
       textInputAction: widget.textInputAction,
       validator: widget.validator,
       onFieldSubmitted: widget.onFieldSubmitted,
-      autofillHints: const [AutofillHints.password],
+      onChanged: widget.onChanged,
+      autofillHints: widget.autofillHints,
       decoration: InputDecoration(
         labelText: widget.label,
         hintText: widget.hint,
@@ -54,7 +59,7 @@ class _PasswordFieldState extends State<PasswordField> {
         ),
         suffixIcon: IconButton(
           tooltip: _obscureText ? 'Show password' : 'Hide password',
-          onPressed: _toggleVisibility,
+          onPressed: widget.enabled ? _toggleVisibility : null,
           icon: Icon(
             _obscureText
                 ? Icons.visibility_outlined

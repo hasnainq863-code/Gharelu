@@ -100,8 +100,9 @@ class WorkerOfferCard extends StatelessWidget {
             children: [
               _InfoChip(
                 icon: Icons.star_rounded,
-                text:
-                    '${offer.rating.toStringAsFixed(1)} (${offer.reviewCount})',
+                text: offer.reviewCount == 0
+                    ? 'New'
+                    : '${offer.rating.toStringAsFixed(1)} (${offer.reviewCount})',
               ),
               _InfoChip(
                 icon: Icons.location_on_outlined,

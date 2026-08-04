@@ -5,18 +5,26 @@ import 'package:flutter/foundation.dart';
 import '../../data/services/supabase_tracking_service.dart';
 import '../../data/services/worker_location_publisher.dart';
 import '../../domain/entities/worker_location.dart';
+import '../../domain/tracking_freshness.dart';
 
 class TrackingController extends ChangeNotifier {
   TrackingController({
     required SupabaseTrackingService trackingService,
     required WorkerLocationPublisher locationPublisher,
   }) : _trackingService = trackingService,
-       _locationPublisher = locationPublisher;
+       _locationPublisher = locationPublisher {
+    _publisherErrorSubscription = _locationPublisher.errors.listen((error) {
+      _errorMessage = _messageFromTrackingError(error);
+      notifyListeners();
+    });
+  }
 
   final SupabaseTrackingService _trackingService;
   final WorkerLocationPublisher _locationPublisher;
 
   StreamSubscription<WorkerLocation?>? _locationSubscription;
+  StreamSubscription<Object>? _publisherErrorSubscription;
+  Timer? _freshnessTimer;
 
   WorkerLocation? _workerLocation;
 
@@ -34,6 +42,15 @@ class TrackingController extends ChangeNotifier {
   bool get isWorkerPublishing => _locationPublisher.isRunning;
 
   String? get errorMessage => _errorMessage;
+
+  bool get isLocationStale {
+    final location = _workerLocation;
+    return location != null &&
+        TrackingFreshness.isStale(
+          updatedAt: location.updatedAt,
+          now: DateTime.now(),
+        );
+  }
 
   Future<void> startListening({required String bookingId}) async {
     await stopListening();
@@ -53,7 +70,7 @@ class TrackingController extends ChangeNotifier {
             notifyListeners();
           },
           onError: (Object error) {
-            _errorMessage = error.toString();
+            _errorMessage = _messageFromTrackingError(error);
             _isListening = false;
 
             notifyListeners();
@@ -64,6 +81,12 @@ class TrackingController extends ChangeNotifier {
             notifyListeners();
           },
         );
+    _freshnessTimer?.cancel();
+    _freshnessTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (_workerLocation != null) {
+        notifyListeners();
+      }
+    });
   }
 
   Future<bool> publishLocation({required WorkerLocation location}) async {
@@ -81,7 +104,7 @@ class TrackingController extends ChangeNotifier {
 
       return true;
     } catch (error) {
-      _errorMessage = error.toString();
+      _errorMessage = _messageFromTrackingError(error);
 
       return false;
     } finally {
@@ -101,12 +124,13 @@ class TrackingController extends ChangeNotifier {
 
     try {
       await _locationPublisher.start(bookingId: bookingId, workerId: workerId);
+      await startListening(bookingId: bookingId);
 
       notifyListeners();
 
       return true;
     } catch (error) {
-      _errorMessage = error.toString();
+      _errorMessage = _messageFromTrackingError(error);
 
       notifyListeners();
 
@@ -134,7 +158,7 @@ class TrackingController extends ChangeNotifier {
 
       return true;
     } catch (error) {
-      _errorMessage = error.toString();
+      _errorMessage = _messageFromTrackingError(error);
 
       notifyListeners();
 
@@ -147,6 +171,8 @@ class TrackingController extends ChangeNotifier {
 
     _locationSubscription = null;
     _isListening = false;
+    _freshnessTimer?.cancel();
+    _freshnessTimer = null;
 
     notifyListeners();
   }
@@ -173,7 +199,7 @@ class TrackingController extends ChangeNotifier {
 
       return true;
     } catch (error) {
-      _errorMessage = error.toString();
+      _errorMessage = _messageFromTrackingError(error);
 
       notifyListeners();
 
@@ -191,9 +217,22 @@ class TrackingController extends ChangeNotifier {
     notifyListeners();
   }
 
+  static String _messageFromTrackingError(Object error) {
+    final message = error.toString().toLowerCase();
+    if (message.contains('permission') || message.contains('denied')) {
+      return 'Location permission is required. Enable it in device settings and try again.';
+    }
+    if (message.contains('disabled')) {
+      return 'Turn on device location services and try again.';
+    }
+    return 'Live location is temporarily unavailable. Check your connection and retry.';
+  }
+
   @override
   void dispose() {
     _locationSubscription?.cancel();
+    _publisherErrorSubscription?.cancel();
+    _freshnessTimer?.cancel();
 
     super.dispose();
   }

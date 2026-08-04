@@ -163,10 +163,6 @@ Deno.serve(async (req) => {
 
     const payload = {
       uid,
-      phone_number:
-        supabaseUser.phone ?? null,
-      supabase_user_id:
-        supabaseUser.id,
     };
 
     const customToken =
@@ -200,8 +196,6 @@ Deno.serve(async (req) => {
       {
         firebaseCustomToken:
           customToken,
-        firebaseUid:
-          uid,
       },
       200,
     );

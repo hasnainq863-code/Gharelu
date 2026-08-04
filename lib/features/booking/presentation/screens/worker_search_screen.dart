@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/routes/app_routes.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../tracking/data/services/supabase_tracking_service.dart';
 import '../../data/services/firestore_booking_service.dart';
 import '../../data/services/firestore_offer_service.dart';
 import '../../domain/entities/booking_draft.dart';
@@ -20,8 +22,7 @@ class WorkerSearchScreen extends StatefulWidget {
   final BookingDraft draft;
 
   @override
-  State<WorkerSearchScreen> createState() =>
-      _WorkerSearchScreenState();
+  State<WorkerSearchScreen> createState() => _WorkerSearchScreenState();
 }
 
 class _WorkerSearchScreenState extends State<WorkerSearchScreen> {
@@ -35,30 +36,22 @@ class _WorkerSearchScreenState extends State<WorkerSearchScreen> {
   void initState() {
     super.initState();
 
-    _bookingService =
-        serviceLocator<FirestoreBookingService>();
+    _bookingService = serviceLocator<FirestoreBookingService>();
 
     _controller = WorkerSearchController(
-      offerService:
-      serviceLocator<FirestoreOfferService>(),
+      offerService: serviceLocator<FirestoreOfferService>(),
     );
 
-    _controller.addListener(
-      _onControllerChanged,
-    );
+    _controller.addListener(_onControllerChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _controller.startSearch(
-        bookingId: widget.bookingId,
-      );
+      _controller.startSearch(bookingId: widget.bookingId);
     });
   }
 
   @override
   void dispose() {
-    _controller.removeListener(
-      _onControllerChanged,
-    );
+    _controller.removeListener(_onControllerChanged);
 
     _controller.dispose();
 
@@ -71,11 +64,16 @@ class _WorkerSearchScreenState extends State<WorkerSearchScreen> {
     }
   }
 
-
-  Future<void> _acceptOffer(
-      WorkerOffer offer,
-      ) async {
+  Future<void> _acceptOffer(WorkerOffer offer) async {
     if (_isAcceptingOffer) {
+      return;
+    }
+
+    final customerId = serviceLocator<AuthController>().currentUser?.uid;
+    if (customerId == null || customerId.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Customer account is unavailable.')),
+      );
       return;
     }
 
@@ -89,9 +87,10 @@ class _WorkerSearchScreenState extends State<WorkerSearchScreen> {
         bookingId: widget.bookingId,
         offerId: offer.id,
         workerId: offer.workerId,
+        customerId: customerId,
         price: offer.price,
       );
-    } catch (error) {
+    } on BookingServiceException catch (error) {
       if (!mounted) {
         return;
       }
@@ -105,14 +104,44 @@ class _WorkerSearchScreenState extends State<WorkerSearchScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(
-              'Unable to accept worker: $error',
-            ),
+            content: Text(error.message),
             behavior: SnackBarBehavior.floating,
           ),
         );
 
       return;
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _isAcceptingOffer = false;
+        _acceptingOfferId = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Unable to accept this offer. Check your connection and retry.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    try {
+      await serviceLocator<SupabaseTrackingService>().syncTrackingSession(
+        bookingId: widget.bookingId,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Offer accepted. Live tracking setup will retry when the worker starts the journey.',
+            ),
+          ),
+        );
+      }
     }
 
     if (!mounted) {
@@ -148,11 +177,7 @@ class _WorkerSearchScreenState extends State<WorkerSearchScreen> {
     return PopScope(
       canPop: !_isAcceptingOffer,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text(
-            'Worker Offers',
-          ),
-        ),
+        appBar: AppBar(title: const Text('Worker Offers')),
         body: SafeArea(
           child: Stack(
             children: [
@@ -162,47 +187,33 @@ class _WorkerSearchScreenState extends State<WorkerSearchScreen> {
                     return;
                   }
 
-                  await _controller.retrySearch(
-                    bookingId: widget.bookingId,
-                  );
+                  if (_controller.hasTimedOut) {
+                    return;
+                  }
+
+                  await _controller.retrySearch(bookingId: widget.bookingId);
                 },
                 child: CustomScrollView(
-                  physics:
-                  const AlwaysScrollableScrollPhysics(),
+                  physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
                     SliverPadding(
-                      padding:
-                      const EdgeInsets.fromLTRB(
-                        20,
-                        18,
-                        20,
-                        12,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
                       sliver: SliverToBoxAdapter(
                         child: _SearchHeader(
                           draft: widget.draft,
-                          isSearching:
-                          _controller.isSearching,
+                          isSearching: _controller.isSearching,
                         ),
                       ),
                     ),
 
                     if (_controller.isIncreasingRadius)
                       SliverPadding(
-                        padding:
-                        const EdgeInsets.fromLTRB(
-                          20,
-                          8,
-                          20,
-                          12,
-                        ),
-                        sliver:
-                        const SliverToBoxAdapter(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                        sliver: const SliverToBoxAdapter(
                           child: _StatusBanner(
-                            icon:
-                            Icons.radar_rounded,
+                            icon: Icons.radar_rounded,
                             text:
-                            'No workers found nearby. Increasing search radius...',
+                                'No workers found nearby. Increasing search radius...',
                           ),
                         ),
                       ),
@@ -214,8 +225,7 @@ class _WorkerSearchScreenState extends State<WorkerSearchScreen> {
                         hasScrollBody: false,
                         child: _SearchingState(),
                       )
-                    else if (_controller.hasTimedOut &&
-                        offers.isEmpty)
+                    else if (_controller.hasTimedOut && offers.isEmpty)
                       SliverFillRemaining(
                         hasScrollBody: false,
                         child: _TimeoutState(
@@ -224,53 +234,35 @@ class _WorkerSearchScreenState extends State<WorkerSearchScreen> {
                               return;
                             }
 
-                            _controller.retrySearch(
-                              bookingId:
-                              widget.bookingId,
+                            Navigator.pushNamedAndRemoveUntil(
+                              context,
+                              AppRoutes.customer,
+                              (_) => false,
                             );
                           },
                         ),
                       )
                     else
                       SliverPadding(
-                        padding:
-                        const EdgeInsets.fromLTRB(
-                          20,
-                          6,
-                          20,
-                          32,
-                        ),
-                        sliver:
-                        SliverList.separated(
-                          itemCount:
-                          offers.length,
-                          separatorBuilder:
-                              (_, _) =>
-                          const SizedBox(
-                            height: 14,
-                          ),
-                          itemBuilder:
-                              (context, index) {
-                            final offer =
-                            offers[index];
+                        padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
+                        sliver: SliverList.separated(
+                          itemCount: offers.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 14),
+                          itemBuilder: (context, index) {
+                            final offer = offers[index];
 
                             return AbsorbPointer(
-                              absorbing:
-                              _isAcceptingOffer,
+                              absorbing: _isAcceptingOffer,
                               child: Opacity(
                                 opacity:
-                                _isAcceptingOffer &&
-                                    _acceptingOfferId !=
-                                        offer.id
+                                    _isAcceptingOffer &&
+                                        _acceptingOfferId != offer.id
                                     ? 0.55
                                     : 1,
-                                child:
-                                WorkerOfferCard(
+                                child: WorkerOfferCard(
                                   offer: offer,
-                                  onAccept: () =>
-                                      _acceptOffer(
-                                        offer,
-                                      ),
+                                  onAccept: () => _acceptOffer(offer),
                                 ),
                               ),
                             );
@@ -284,28 +276,20 @@ class _WorkerSearchScreenState extends State<WorkerSearchScreen> {
               if (_isAcceptingOffer)
                 Positioned.fill(
                   child: ColoredBox(
-                    color: Colors.black.withValues(
-                      alpha: 0.12,
-                    ),
+                    color: Colors.black.withValues(alpha: 0.12),
                     child: const Center(
                       child: Card(
                         child: Padding(
-                          padding:
-                          EdgeInsets.symmetric(
+                          padding: EdgeInsets.symmetric(
                             horizontal: 28,
                             vertical: 22,
                           ),
                           child: Column(
-                            mainAxisSize:
-                            MainAxisSize.min,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               CircularProgressIndicator(),
-                              SizedBox(
-                                height: 16,
-                              ),
-                              Text(
-                                'Accepting worker...',
-                              ),
+                              SizedBox(height: 16),
+                              Text('Accepting worker...'),
                             ],
                           ),
                         ),
@@ -322,10 +306,7 @@ class _WorkerSearchScreenState extends State<WorkerSearchScreen> {
 }
 
 class _SearchHeader extends StatelessWidget {
-  const _SearchHeader({
-    required this.draft,
-    required this.isSearching,
-  });
+  const _SearchHeader({required this.draft, required this.isSearching});
 
   final BookingDraft draft;
   final bool isSearching;
@@ -333,24 +314,14 @@ class _SearchHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme =
-        theme.colorScheme;
+    final colorScheme = theme.colorScheme;
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: colorScheme.primaryContainer
-            .withValues(
-          alpha: 0.35,
-        ),
-        borderRadius:
-        BorderRadius.circular(22),
-        border: Border.all(
-          color: colorScheme.primary
-              .withValues(
-            alpha: 0.18,
-          ),
-        ),
+        color: colorScheme.primaryContainer.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: colorScheme.primary.withValues(alpha: 0.18)),
       ),
       child: Row(
         children: [
@@ -359,30 +330,19 @@ class _SearchHeader extends StatelessWidget {
             height: 52,
             decoration: BoxDecoration(
               color: colorScheme.primary,
-              borderRadius:
-              BorderRadius.circular(
-                16,
-              ),
+              borderRadius: BorderRadius.circular(16),
             ),
-            child: Icon(
-              draft.category.icon,
-              color:
-              colorScheme.onPrimary,
-            ),
+            child: Icon(draft.category.icon, color: colorScheme.onPrimary),
           ),
           const SizedBox(width: 15),
           Expanded(
             child: Column(
-              crossAxisAlignment:
-              CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   draft.category.name,
-                  style: theme
-                      .textTheme.titleLarge
-                      ?.copyWith(
-                    fontWeight:
-                    FontWeight.w800,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -390,11 +350,8 @@ class _SearchHeader extends StatelessWidget {
                   isSearching
                       ? 'Waiting for worker offers...'
                       : 'Worker search complete',
-                  style: theme
-                      .textTheme.bodyMedium
-                      ?.copyWith(
-                    color: colorScheme
-                        .onSurfaceVariant,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -404,10 +361,7 @@ class _SearchHeader extends StatelessWidget {
             const SizedBox(
               width: 22,
               height: 22,
-              child:
-              CircularProgressIndicator(
-                strokeWidth: 2.4,
-              ),
+              child: CircularProgressIndicator(strokeWidth: 2.4),
             ),
         ],
       ),
@@ -416,10 +370,7 @@ class _SearchHeader extends StatelessWidget {
 }
 
 class _StatusBanner extends StatelessWidget {
-  const _StatusBanner({
-    required this.icon,
-    required this.text,
-  });
+  const _StatusBanner({required this.icon, required this.text});
 
   final IconData icon;
   final String text;
@@ -427,32 +378,23 @@ class _StatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme =
-        theme.colorScheme;
+    final colorScheme = theme.colorScheme;
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: colorScheme
-            .surfaceContainerHighest,
-        borderRadius:
-        BorderRadius.circular(16),
+        color: colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
-          Icon(
-            icon,
-            color: colorScheme.primary,
-          ),
+          Icon(icon, color: colorScheme.primary),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
-              style: theme
-                  .textTheme.bodyMedium
-                  ?.copyWith(
-                fontWeight:
-                FontWeight.w600,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -468,51 +410,35 @@ class _SearchingState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme =
-        theme.colorScheme;
+    final colorScheme = theme.colorScheme;
 
     return Center(
       child: Padding(
-        padding:
-        const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(32),
         child: Column(
-          mainAxisSize:
-          MainAxisSize.min,
+          mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
               width: 72,
               height: 72,
-              child:
-              CircularProgressIndicator(
+              child: CircularProgressIndicator(
                 strokeWidth: 5,
-                color:
-                colorScheme.primary,
+                color: colorScheme.primary,
               ),
             ),
-            const SizedBox(
-              height: 24,
-            ),
+            const SizedBox(height: 24),
             Text(
               'Finding nearby workers',
-              style: theme
-                  .textTheme.titleLarge
-                  ?.copyWith(
-                fontWeight:
-                FontWeight.w800,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
               ),
             ),
-            const SizedBox(
-              height: 8,
-            ),
+            const SizedBox(height: 8),
             Text(
               'Verified workers will appear here as soon as they send an offer.',
-              textAlign:
-              TextAlign.center,
-              style: theme
-                  .textTheme.bodyMedium
-                  ?.copyWith(
-                color: colorScheme
-                    .onSurfaceVariant,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
                 height: 1.4,
               ),
             ),
@@ -524,70 +450,46 @@ class _SearchingState extends StatelessWidget {
 }
 
 class _TimeoutState extends StatelessWidget {
-  const _TimeoutState({
-    required this.onRetry,
-  });
+  const _TimeoutState({required this.onRetry});
 
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme =
-        theme.colorScheme;
+    final colorScheme = theme.colorScheme;
 
     return Center(
       child: Padding(
-        padding:
-        const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(32),
         child: Column(
-          mainAxisSize:
-          MainAxisSize.min,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons
-                  .person_search_outlined,
+              Icons.person_search_outlined,
               size: 62,
-              color: colorScheme
-                  .onSurfaceVariant,
+              color: colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(
-              height: 20,
-            ),
+            const SizedBox(height: 20),
             Text(
               'No workers responded',
-              style: theme
-                  .textTheme.titleLarge
-                  ?.copyWith(
-                fontWeight:
-                FontWeight.w800,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
               ),
             ),
-            const SizedBox(
-              height: 8,
-            ),
+            const SizedBox(height: 8),
             Text(
               'We could not find an available worker for this request.',
-              textAlign:
-              TextAlign.center,
-              style: theme
-                  .textTheme.bodyMedium
-                  ?.copyWith(
-                color: colorScheme
-                    .onSurfaceVariant,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(
-              height: 20,
-            ),
+            const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: onRetry,
-              icon: const Icon(
-                Icons.refresh_rounded,
-              ),
-              label: const Text(
-                'Search Again',
-              ),
+              icon: const Icon(Icons.home_outlined),
+              label: const Text('Return Home'),
             ),
           ],
         ),

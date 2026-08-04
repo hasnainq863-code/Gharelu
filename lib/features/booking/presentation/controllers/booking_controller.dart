@@ -47,14 +47,19 @@ class BookingController extends ChangeNotifier {
     try {
       final bookingId = await _bookingService.createBooking(
         customerId: user.uid,
+        customerName: user.fullName ?? 'Customer',
         draft: draft,
       );
 
       _activeBookingId = bookingId;
 
       return bookingId;
-    } catch (error) {
-      _errorMessage = error.toString();
+    } on BookingServiceException catch (error) {
+      _errorMessage = error.message;
+      return null;
+    } catch (_) {
+      _errorMessage =
+          'Unable to create this booking. Check your connection and try again.';
 
       return null;
     } finally {

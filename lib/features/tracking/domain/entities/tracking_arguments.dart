@@ -1,4 +1,3 @@
-
 class ExistingBookingTrackingArguments {
   const ExistingBookingTrackingArguments({
     required this.bookingId,
@@ -7,4 +6,10 @@ class ExistingBookingTrackingArguments {
 
   final String bookingId;
   final Map<String, dynamic> booking;
+}
+
+class NotificationTrackingArguments {
+  const NotificationTrackingArguments({required this.bookingId});
+
+  final String bookingId;
 }

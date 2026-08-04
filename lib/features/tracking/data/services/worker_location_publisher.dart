@@ -12,6 +12,11 @@ class WorkerLocationPublisher {
   final SupabaseTrackingService _trackingService;
 
   StreamSubscription<Position>? _positionSubscription;
+  String? _activeBookingId;
+  final StreamController<Object> _errorController =
+      StreamController<Object>.broadcast();
+
+  Stream<Object> get errors => _errorController.stream;
 
   bool get isRunning => _positionSubscription != null;
 
@@ -20,7 +25,13 @@ class WorkerLocationPublisher {
     required String workerId,
   }) async {
     if (isRunning) {
-      return;
+      if (_activeBookingId == bookingId) {
+        return;
+      }
+
+      throw const WorkerLocationPublisherException(
+        'Location sharing is already active for another booking.',
+      );
     }
 
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -68,9 +79,18 @@ class WorkerLocationPublisher {
               updatedAt: DateTime.now(),
             );
 
-            await _trackingService.updateWorkerLocation(location);
+            try {
+              await _trackingService.updateWorkerLocation(location);
+            } catch (error) {
+              _errorController.add(error);
+            }
+          },
+          onError: (Object error) {
+            _errorController.add(error);
           },
         );
+
+    _activeBookingId = bookingId;
   }
 
   Future<void> stop({
@@ -79,6 +99,7 @@ class WorkerLocationPublisher {
   }) async {
     await _positionSubscription?.cancel();
     _positionSubscription = null;
+    _activeBookingId = null;
 
     if (removeRemoteLocation) {
       await _trackingService.removeWorkerLocation(bookingId: bookingId);

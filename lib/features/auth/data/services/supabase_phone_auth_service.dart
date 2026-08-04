@@ -1,48 +1,35 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabasePhoneAuthService {
-  SupabasePhoneAuthService({
-    SupabaseClient? client,
-  }) : _client =
-      client ?? Supabase.instance.client;
+  SupabasePhoneAuthService({SupabaseClient? client})
+    : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
 
   SupabaseClient get client => _client;
 
-  User? get currentUser =>
-      _client.auth.currentUser;
+  User? get currentUser => _client.auth.currentUser;
 
-  Session? get currentSession =>
-      _client.auth.currentSession;
+  Session? get currentSession => _client.auth.currentSession;
 
   // ============================================================
   // CHECK ACCOUNT
   // ============================================================
 
-  Future<bool> phoneAccountExists({
-    required String phoneNumber,
-  }) async {
-    final phone =
-    phoneNumber.trim();
+  Future<bool> phoneAccountExists({required String phoneNumber}) async {
+    final phone = phoneNumber.trim();
 
     if (phone.isEmpty) {
-      throw const SupabasePhoneAuthException(
-        'Phone number is required.',
-      );
+      throw const SupabasePhoneAuthException('Phone number is required.');
     }
 
     try {
-      final response =
-      await _client.functions.invoke(
+      final response = await _client.functions.invoke(
         'check-phone',
-        body: {
-          'phone': phone,
-        },
+        body: {'phone': phone},
       );
 
-      final data =
-          response.data;
+      final data = response.data;
 
       if (data is! Map) {
         throw const SupabasePhoneAuthException(
@@ -51,14 +38,17 @@ class SupabasePhoneAuthService {
       }
 
       return data['exists'] == true;
+    } on FunctionException {
+      throw const SupabasePhoneAuthException(
+        'Unable to check this phone number. Please try again.',
+      );
     } catch (error) {
-      if (error
-      is SupabasePhoneAuthException) {
+      if (error is SupabasePhoneAuthException) {
         rethrow;
       }
 
-      throw SupabasePhoneAuthException(
-        'Unable to check phone number: $error',
+      throw const SupabasePhoneAuthException(
+        'Unable to check this phone number. Please try again.',
       );
     }
   }
@@ -71,40 +61,39 @@ class SupabasePhoneAuthService {
     required String phoneNumber,
     required String password,
   }) async {
-    final phone =
-    phoneNumber.trim();
+    final phone = phoneNumber.trim();
 
     if (phone.isEmpty) {
-      throw const SupabasePhoneAuthException(
-        'Phone number is required.',
-      );
+      throw const SupabasePhoneAuthException('Phone number is required.');
     }
 
     if (password.isEmpty) {
-      throw const SupabasePhoneAuthException(
-        'Password is required.',
-      );
+      throw const SupabasePhoneAuthException('Password is required.');
     }
 
     try {
-      final response =
-      await _client.auth
-          .signInWithPassword(
+      final response = await _client.auth.signInWithPassword(
         phone: phone,
         password: password,
       );
 
-      if (response.user == null ||
-          response.session == null) {
-        throw const SupabasePhoneAuthException(
-          'Unable to sign in.',
-        );
+      if (response.user == null || response.session == null) {
+        throw const SupabasePhoneAuthException('Unable to sign in.');
       }
 
       return response;
     } on AuthException catch (error) {
-      throw SupabasePhoneAuthException(
-        error.message,
+      final message = error.message.toLowerCase();
+
+      if (message.contains('invalid login credentials') ||
+          message.contains('invalid credentials')) {
+        throw const SupabasePhoneAuthException(
+          'Phone number or password is incorrect.',
+        );
+      }
+
+      throw const SupabasePhoneAuthException(
+        'Unable to sign in. Please check your details and try again.',
       );
     }
   }
@@ -113,27 +102,21 @@ class SupabasePhoneAuthService {
   // NEW USER OTP
   // ============================================================
 
-  Future<void> sendRegistrationOtp({
-    required String phoneNumber,
-  }) async {
-    final phone =
-    phoneNumber.trim();
+  Future<void> sendRegistrationOtp({required String phoneNumber}) async {
+    final phone = phoneNumber.trim();
 
     if (phone.isEmpty) {
-      throw const SupabasePhoneAuthException(
-        'Phone number is required.',
-      );
+      throw const SupabasePhoneAuthException('Phone number is required.');
     }
 
     try {
       await _client.auth.signInWithOtp(
         phone: phone,
         shouldCreateUser: true,
+        data: const {'servlyRegistrationComplete': false},
       );
     } on AuthException catch (error) {
-      throw SupabasePhoneAuthException(
-        error.message,
-      );
+      throw SupabasePhoneAuthException(error.message);
     }
   }
 
@@ -141,14 +124,9 @@ class SupabasePhoneAuthService {
     required String phoneNumber,
     required String otp,
   }) async {
-    final phone =
-    phoneNumber.trim();
+    final phone = phoneNumber.trim();
 
-    final code =
-    otp.replaceAll(
-      RegExp(r'\D'),
-      '',
-    );
+    final code = otp.replaceAll(RegExp(r'\D'), '');
 
     if (code.length != 6) {
       throw const SupabasePhoneAuthException(
@@ -157,25 +135,19 @@ class SupabasePhoneAuthService {
     }
 
     try {
-      final response =
-      await _client.auth.verifyOTP(
+      final response = await _client.auth.verifyOTP(
         phone: phone,
         token: code,
         type: OtpType.sms,
       );
 
-      if (response.user == null ||
-          response.session == null) {
-        throw const SupabasePhoneAuthException(
-          'Phone verification failed.',
-        );
+      if (response.user == null || response.session == null) {
+        throw const SupabasePhoneAuthException('Phone verification failed.');
       }
 
       return response;
     } on AuthException catch (error) {
-      throw SupabasePhoneAuthException(
-        error.message,
-      );
+      throw SupabasePhoneAuthException(error.message);
     }
   }
 
@@ -185,11 +157,10 @@ class SupabasePhoneAuthService {
 
   Future<User> setPasswordForCurrentUser({
     required String password,
+    bool markRegistrationComplete = false,
   }) async {
     if (_client.auth.currentSession == null) {
-      throw const SupabasePhoneAuthException(
-        'Verified session was not found.',
-      );
+      throw const SupabasePhoneAuthException('Verified session was not found.');
     }
 
     if (password.length < 8) {
@@ -199,27 +170,24 @@ class SupabasePhoneAuthService {
     }
 
     try {
-      final response =
-      await _client.auth.updateUser(
+      final response = await _client.auth.updateUser(
         UserAttributes(
           password: password,
+          data: markRegistrationComplete
+              ? const {'servlyRegistrationComplete': true}
+              : null,
         ),
       );
 
-      final user =
-          response.user;
+      final user = response.user;
 
       if (user == null) {
-        throw const SupabasePhoneAuthException(
-          'Unable to create password.',
-        );
+        throw const SupabasePhoneAuthException('Unable to create password.');
       }
 
       return user;
     } on AuthException catch (error) {
-      throw SupabasePhoneAuthException(
-        error.message,
-      );
+      throw SupabasePhoneAuthException(error.message);
     }
   }
 
@@ -227,27 +195,17 @@ class SupabasePhoneAuthService {
   // PASSWORD RECOVERY OTP
   // ============================================================
 
-  Future<void> sendRecoveryOtp({
-    required String phoneNumber,
-  }) async {
-    final phone =
-    phoneNumber.trim();
+  Future<void> sendRecoveryOtp({required String phoneNumber}) async {
+    final phone = phoneNumber.trim();
 
     if (phone.isEmpty) {
-      throw const SupabasePhoneAuthException(
-        'Phone number is required.',
-      );
+      throw const SupabasePhoneAuthException('Phone number is required.');
     }
 
     try {
-      await _client.auth.signInWithOtp(
-        phone: phone,
-        shouldCreateUser: false,
-      );
+      await _client.auth.signInWithOtp(phone: phone, shouldCreateUser: false);
     } on AuthException catch (error) {
-      throw SupabasePhoneAuthException(
-        error.message,
-      );
+      throw SupabasePhoneAuthException(error.message);
     }
   }
 
@@ -255,32 +213,23 @@ class SupabasePhoneAuthService {
     required String phoneNumber,
     required String otp,
   }) async {
-    return verifyRegistrationOtp(
-      phoneNumber: phoneNumber,
-      otp: otp,
-    );
+    return verifyRegistrationOtp(phoneNumber: phoneNumber, otp: otp);
   }
 
   Future<void> signOut() async {
     try {
       await _client.auth.signOut();
     } on AuthException catch (error) {
-      throw SupabasePhoneAuthException(
-        error.message,
-      );
+      throw SupabasePhoneAuthException(error.message);
     }
   }
 }
 
-class SupabasePhoneAuthException
-    implements Exception {
-  const SupabasePhoneAuthException(
-      this.message,
-      );
+class SupabasePhoneAuthException implements Exception {
+  const SupabasePhoneAuthException(this.message);
 
   final String message;
 
   @override
-  String toString() =>
-      message;
+  String toString() => message;
 }

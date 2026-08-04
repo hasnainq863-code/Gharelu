@@ -30,8 +30,11 @@ class BookingLocationController extends ChangeNotifier {
     try {
       _location = await _locationService.getCurrentLocation();
       return true;
-    } catch (error) {
-      _errorMessage = error.toString();
+    } on BookingLocationException catch (error) {
+      _errorMessage = error.message;
+      return false;
+    } catch (_) {
+      _errorMessage = 'Unable to detect your location. Please try again.';
       return false;
     } finally {
       _isLoading = false;
