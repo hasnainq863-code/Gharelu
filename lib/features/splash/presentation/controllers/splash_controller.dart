@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/di/service_locator.dart';
@@ -11,10 +10,6 @@ import '../../../onboarding/presentation/controllers/onboarding_controller.dart'
 
 class SplashController {
   SplashController._();
-
-  // TODO: Temporary development bypass.
-  // Restore authentication routing before production.
-  static bool get temporaryDevelopmentBypassEnabled => kDebugMode;
 
   static Future<void> start(BuildContext context) async {
     // Keep splash visible briefly so the app does not flash
@@ -35,16 +30,6 @@ class SplashController {
       Navigator.pushNamedAndRemoveUntil(
         context,
         AppRoutes.onboarding,
-        (route) => false,
-      );
-
-      return;
-    }
-
-    if (temporaryDevelopmentBypassEnabled) {
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        AppRoutes.role,
         (route) => false,
       );
 

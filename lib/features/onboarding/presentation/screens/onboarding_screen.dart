@@ -5,7 +5,6 @@ import '../../../../shared/widgets/buttons/primary_button.dart';
 import '../../../../shared/widgets/common/info_tile.dart';
 import '../../../../shared/widgets/common/premium_info_card.dart';
 import '../../../../shared/widgets/navigation/skip_button.dart';
-import '../../../splash/presentation/controllers/splash_controller.dart';
 import '../controllers/onboarding_controller.dart';
 import '../widgets/onboarding_illustration.dart';
 import '../widgets/premium_indicator.dart';
@@ -44,9 +43,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     Navigator.pushNamedAndRemoveUntil(
       context,
-      SplashController.temporaryDevelopmentBypassEnabled
-          ? AppRoutes.role
-          : AppRoutes.phoneLogin,
+      AppRoutes.phoneLogin,
       (route) => false,
     );
   }

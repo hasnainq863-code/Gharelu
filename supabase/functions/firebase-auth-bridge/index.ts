@@ -1,5 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { SignJWT, importPKCS8 } from 'npm:jose@5';
+import { importPKCS8, SignJWT } from 'npm:jose@5.10.0';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -24,6 +24,10 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // --------------------------------------------------
+    // 1. Read Supabase access token
+    // --------------------------------------------------
+
     const authorization =
       req.headers.get('Authorization');
 
@@ -39,12 +43,11 @@ Deno.serve(async (req) => {
       );
     }
 
-    const accessToken =
-      authorization.substring(
-        'Bearer '.length,
-      );
+    const accessToken = authorization
+      .substring('Bearer '.length)
+      .trim();
 
-    if (!accessToken.trim()) {
+    if (!accessToken) {
       return jsonResponse(
         {
           error: 'Authentication required.',
@@ -52,6 +55,10 @@ Deno.serve(async (req) => {
         401,
       );
     }
+
+    // --------------------------------------------------
+    // 2. Read environment configuration
+    // --------------------------------------------------
 
     const supabaseUrl =
       Deno.env.get('SUPABASE_URL');
@@ -81,48 +88,79 @@ Deno.serve(async (req) => {
 
       return jsonResponse(
         {
-          error:
-            'Server configuration error.',
+          error: 'Server configuration error.',
         },
         500,
       );
     }
 
-    const supabase =
-      createClient(
-        supabaseUrl,
-        supabaseAnonKey,
-        {
-          global: {
-            headers: {
-              Authorization:
-                `Bearer ${accessToken}`,
-            },
-          },
-          auth: {
-            autoRefreshToken: false,
-            persistSession: false,
-          },
-        },
-      );
+    // --------------------------------------------------
+    // 3. Normalize Firebase private key
+    // --------------------------------------------------
 
-    const {
-      data,
-      error,
-    } = await supabase.auth.getUser(
-      accessToken,
-    );
+    const firebasePrivateKey =
+      firebasePrivateKeyRaw
+        .replace(/\\n/g, '\n')
+        .replace(/\r/g, '')
+        .trim();
 
-    if (error || !data.user) {
+    if (
+      !firebasePrivateKey.startsWith(
+        '-----BEGIN PRIVATE KEY-----',
+      ) ||
+      !firebasePrivateKey.endsWith(
+        '-----END PRIVATE KEY-----',
+      )
+    ) {
       console.error(
-        'Unable to verify Supabase user:',
-        error?.message,
+        'Firebase private key has invalid PKCS#8 formatting.',
       );
 
       return jsonResponse(
         {
-          error:
-            'Invalid Supabase session.',
+          error: 'Server configuration error.',
+        },
+        500,
+      );
+    }
+
+    // --------------------------------------------------
+    // 4. Validate Supabase user
+    // --------------------------------------------------
+
+    const supabase = createClient(
+      supabaseUrl,
+      supabaseAnonKey,
+      {
+        global: {
+          headers: {
+            Authorization:
+              `Bearer ${accessToken}`,
+          },
+        },
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+        },
+      },
+    );
+
+    const {
+      data,
+      error: userError,
+    } = await supabase.auth.getUser(
+      accessToken,
+    );
+
+    if (userError != null) {
+      console.error(
+        'Unable to validate Supabase user:',
+        userError.message,
+      );
+
+      return jsonResponse(
+        {
+          error: 'Invalid Supabase session.',
         },
         401,
       );
@@ -131,10 +169,19 @@ Deno.serve(async (req) => {
     const supabaseUser =
       data.user;
 
-    const uid =
-      supabaseUser.id;
+    if (supabaseUser == null) {
+      return jsonResponse(
+        {
+          error: 'Authenticated user not found.',
+        },
+        401,
+      );
+    }
 
-    if (!uid.trim()) {
+    const uid =
+      supabaseUser.id.trim();
+
+    if (!uid) {
       return jsonResponse(
         {
           error:
@@ -144,21 +191,23 @@ Deno.serve(async (req) => {
       );
     }
 
-    const now =
-      Math.floor(
-        Date.now() / 1000,
-      );
-
-    const privateKey =
-      firebasePrivateKeyRaw.replace(
-        /\\n/g,
-        '\n',
-      );
+    // --------------------------------------------------
+    // 5. Import Firebase signing key
+    // --------------------------------------------------
 
     const signingKey =
       await importPKCS8(
-        privateKey,
+        firebasePrivateKey,
         'RS256',
+      );
+
+    // --------------------------------------------------
+    // 6. Generate Firebase custom token
+    // --------------------------------------------------
+
+    const now =
+      Math.floor(
+        Date.now() / 1000,
       );
 
     const payload = {
@@ -166,9 +215,7 @@ Deno.serve(async (req) => {
     };
 
     const customToken =
-      await new SignJWT(
-        payload,
-      )
+      await new SignJWT(payload)
         .setProtectedHeader({
           alg: 'RS256',
           typ: 'JWT',
@@ -182,15 +229,13 @@ Deno.serve(async (req) => {
         .setAudience(
           'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',
         )
-        .setIssuedAt(
-          now,
-        )
-        .setExpirationTime(
-          now + 3600,
-        )
-        .sign(
-          signingKey,
-        );
+        .setIssuedAt(now)
+        .setExpirationTime(now + 3600)
+        .sign(signingKey);
+
+    // --------------------------------------------------
+    // 7. Return Firebase custom token
+    // --------------------------------------------------
 
     return jsonResponse(
       {

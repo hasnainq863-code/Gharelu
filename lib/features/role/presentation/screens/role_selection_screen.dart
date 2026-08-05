@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/routes/app_routes.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
-import '../../../splash/presentation/controllers/splash_controller.dart';
 import '../widgets/role_card.dart';
 
 class RoleSelectionScreen extends StatefulWidget {
@@ -41,13 +40,6 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   }
 
   Future<void> _selectRole(String role) async {
-    if (SplashController.temporaryDevelopmentBypassEnabled) {
-      final route = role == 'worker' ? AppRoutes.worker : AppRoutes.customer;
-
-      Navigator.pushNamedAndRemoveUntil(context, route, (route) => false);
-      return;
-    }
-
     if (_authController.isLoading) {
       return;
     }
