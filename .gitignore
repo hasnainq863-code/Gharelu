@@ -55,3 +55,12 @@ firebase-bridge.env
 firebase-service-account*.json
 service-account*.json
 service_account*.json
+*.pem
+*.key
+*service-account*.json
+*service_account*.json
+*serviceAccount*.json
+supabase/.temp/
+supabase/functions/.env
+servly_all_code.txt
+servly_lib_code.txt
