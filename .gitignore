@@ -64,3 +64,4 @@ supabase/.temp/
 supabase/functions/.env
 servly_all_code.txt
 servly_lib_code.txt
+node_modules/
