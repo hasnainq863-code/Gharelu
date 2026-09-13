@@ -8,7 +8,7 @@ class WorkerEligibility {
   }) {
     return profileComplete &&
         verificationStatus == 'approved' &&
-        accountStatus != 'suspended';
+        accountStatus == 'active';
   }
 
   static bool canSendOffer({

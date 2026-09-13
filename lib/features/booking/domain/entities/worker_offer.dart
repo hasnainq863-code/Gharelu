@@ -1,3 +1,5 @@
+import '../trade_negotiation_rules.dart';
+
 class WorkerOffer {
   const WorkerOffer({
     required this.id,
@@ -11,7 +13,13 @@ class WorkerOffer {
     required this.price,
     required this.isVerified,
     required this.jobsCompleted,
+    this.status = 'pending',
+    this.createdAt,
+    this.updatedAt,
     this.profilePhotoUrl,
+    this.offeredHourlyRate,
+    this.durationHours,
+    this.tradeOfferType,
   });
 
   final String id;
@@ -30,5 +38,27 @@ class WorkerOffer {
   final bool isVerified;
   final int jobsCompleted;
 
+  final String status;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  DateTime? get expiresAt => createdAt?.add(const Duration(minutes: 10));
+
+  bool isOpenAt(DateTime now) {
+    final deadline = expiresAt;
+    return status == 'pending' && deadline != null && now.isBefore(deadline);
+  }
+
   final String? profilePhotoUrl;
+
+  final int? offeredHourlyRate;
+  final int? durationHours;
+  final TradeOfferType? tradeOfferType;
+
+  bool get isHourlyCleaningOffer =>
+      offeredHourlyRate != null && durationHours != null && durationHours! > 0;
+
+  bool get isTradeOffer => tradeOfferType != null;
+  bool get isInspectionOffer => tradeOfferType == TradeOfferType.inspection;
+  bool get isRepairOffer => tradeOfferType == TradeOfferType.repair;
 }

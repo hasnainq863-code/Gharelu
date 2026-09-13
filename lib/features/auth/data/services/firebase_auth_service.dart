@@ -3,15 +3,26 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class FirebaseAuthService {
-  FirebaseAuthService({FirebaseAuth? firebaseAuth})
-    : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance;
+  FirebaseAuthService({
+    FirebaseAuth? firebaseAuth,
+    Future<void> Function()? beforeSignOut,
+  }) : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance,
+       _beforeSignOut = beforeSignOut;
 
   final FirebaseAuth _firebaseAuth;
+  final Future<void> Function()? _beforeSignOut;
 
   User? get currentUser => _firebaseAuth.currentUser;
 
-  Future<void> signOut() {
-    return _firebaseAuth.signOut();
+  Future<void> signOut() async {
+    try {
+      await _beforeSignOut?.call();
+    } catch (_) {
+      // The callback clears its local tracking state before awaiting platform
+      // cancellation. Authentication logout must still be attempted.
+    }
+
+    await _firebaseAuth.signOut();
   }
 
   Future<void> verifyPhoneNumber({

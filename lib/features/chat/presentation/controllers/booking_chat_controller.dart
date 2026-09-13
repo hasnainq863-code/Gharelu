@@ -43,7 +43,10 @@ class BookingChatController extends ChangeNotifier {
             notifyListeners();
             unawaited(
               _chatService
-                  .markMessagesRead(bookingId: bookingId, userId: userId)
+                  .markMessagesRead(
+                    bookingId: bookingId,
+                    userId: userId,
+                  )
                   .catchError((_) {}),
             );
           },

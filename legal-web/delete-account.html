@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Delete Your Servly Account</title>
+  <meta name="description" content="Securely request deletion of your Servly account and associated data from the web.">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+<header class="topbar"><div class="shell nav">
+  <a class="brand" href="/">SERVLY</a>
+  <nav class="navlinks" aria-label="Legal navigation">
+    <a href="/privacy">Privacy Policy</a>
+    <a href="/delete-account" aria-current="page">Delete Account</a>
+  </nav>
+</div></header>
+<main>
+<section class="shell hero">
+  <span class="kicker">External account deletion</span>
+  <h1>Request deletion of your Servly account.</h1>
+  <p class="lead">You can use this page even if the Servly app is not installed. Sign in with the same Pakistani mobile number and password used for your Servly account.</p>
+</section>
+
+<section class="shell form">
+  <div class="card">
+    <div class="notice danger"><strong>This is permanent.</strong> After the request is processed, your Servly authentication identities and deletable account data will be removed. Some minimized records may be retained where reasonably necessary for disputes, safety, fraud prevention, accountability, record integrity or applicable legal obligations.</div>
+
+    <form id="delete-form" novalidate>
+      <div class="field">
+        <label for="phone">Servly mobile number</label>
+        <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+92 3XX XXXXXXX" required maxlength="24">
+      </div>
+
+      <div class="field">
+        <label for="password">Servly password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128">
+      </div>
+
+      <label class="check">
+        <input id="confirm-account" type="checkbox" required>
+        <span>I understand that I am requesting permanent deletion of my entire Servly account, not temporary deactivation.</span>
+      </label>
+
+      <label class="check">
+        <input id="confirm-bookings" type="checkbox" required>
+        <span>I understand that any active customer booking or active worker job must be completed or otherwise cleared before the deletion request can be accepted.</span>
+      </label>
+
+      <div class="actions">
+        <button id="submit-button" class="button danger" type="submit">Request permanent deletion</button>
+        <a class="button secondary" href="/privacy">Read retention details</a>
+      </div>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>What happens next?</h2>
+    <ul>
+      <li>The page verifies your Servly phone number and password using Servly’s existing authentication services.</li>
+      <li>It submits the same protected deletion-request record used by the mobile app.</li>
+      <li>Servly’s trusted deletion processor handles the request. A duplicate request is not created if one already exists.</li>
+      <li>Your password is not written to Firestore and this page uses in-memory Firebase authentication for the deletion request.</li>
+    </ul>
+  </div>
+</section>
+</main>
+<footer><div class="shell">Servly · External Account Deletion · <a href="/privacy">Privacy Policy</a></div></footer>
+<script type="module" src="/assets/delete-account.js"></script>
+</body>
+</html>

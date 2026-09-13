@@ -67,7 +67,7 @@ class _PasswordFieldState extends State<PasswordField> {
           ),
         ),
         filled: true,
-        fillColor: colorScheme.surface.withValues(alpha: 0.88),
+        fillColor: Colors.white.withValues(alpha: 0.62),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 18,
           vertical: 18,

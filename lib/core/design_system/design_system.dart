@@ -2,6 +2,7 @@ export 'animations/app_animations.dart';
 export 'borders/app_borders.dart';
 export 'colors/app_colors.dart';
 export 'glass/glass_decoration.dart';
+export 'gradients/app_gradients.dart';
 export 'icons/app_icon_sizes.dart';
 export 'radius/app_radius.dart';
 export 'shadows/app_shadows.dart';

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/constants/app_assets.dart';
+import '../../../../core/design_system/design_system.dart';
+import '../../../../shared/widgets/surfaces/servly_glass_surface.dart';
 import '../../domain/entities/service_category.dart';
 
 class ServiceCategoryCard extends StatelessWidget {
@@ -15,68 +18,83 @@ class ServiceCategoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
 
-    return Material(
-      color: colorScheme.surface,
-      borderRadius: BorderRadius.circular(22),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: colorScheme.outlineVariant),
-            boxShadow: [
-              BoxShadow(
-                color: colorScheme.shadow.withValues(alpha: 0.06),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
+    return ServlyGlassSurface(
+      level: ServlyGlassLevel.customerCard,
+
+      radius: 20,
+
+      blur: 18,
+
+      onTap: onTap,
+
+      padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+
+        children: <Widget>[
+          // ================================================================
+          // SERVICE IMAGE
+          // ================================================================
+          Expanded(
+            child: Center(
+              child: SizedBox(
+                width: 64,
+                height: 64,
+
+                // Keep circular bubble glassy,
+                // but do not give it another moving border.
+                child: ServlyGlassSurface(
+                  level: ServlyGlassLevel.customerLiquid,
+
+                  radius: 999,
+
+                  blur: 12,
+
+                  animateBorder: false,
+
+                  child: Image.asset(
+                    AppAssets.serviceForId(category.id),
+                    width: 55,
+                    height: 55,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
+                  ),
+                ),
               ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    category.icon,
-                    color: colorScheme.primary,
-                    size: 27,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  category.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  category.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                    height: 1.35,
-                  ),
-                ),
-              ],
             ),
           ),
-        ),
+
+          const SizedBox(height: 2),
+
+          // ================================================================
+          // SERVICE NAME
+          // ================================================================
+          Text(
+            category.name,
+
+            maxLines: 1,
+
+            overflow: TextOverflow.ellipsis,
+
+            textAlign: TextAlign.center,
+
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: AppColors.customerTextPrimary,
+
+              fontSize: 11.7,
+
+              height: 1,
+
+              fontWeight: FontWeight.w700,
+
+              letterSpacing: -0.12,
+            ),
+          ),
+
+          const SizedBox(height: 2),
+        ],
       ),
     );
   }

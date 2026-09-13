@@ -1,0 +1,190 @@
+{
+  "phase": "4B-B9-A",
+  "title": "Platform Permission & SDK Privacy Audit",
+  "auditedAt": "2026-08-30T23:28:51.034Z",
+  "root": "F:\\servly",
+  "status": "VERIFY_REQUIRED",
+  "counts": {
+    "fail": 0,
+    "warn": 0,
+    "verify": 4,
+    "pass": 10,
+    "info": 3
+  },
+  "dependencies": {
+    "firebaseAnalytics": false,
+    "firebaseCrashlytics": false,
+    "googleMobileAds": false,
+    "geolocator": true,
+    "imagePicker": true,
+    "permissionHandler": true,
+    "firebaseMessaging": true,
+    "googleMaps": true,
+    "firebaseStorage": true,
+    "supabase": true
+  },
+  "sourceUsage": {
+    "analytics": [],
+    "crashlytics": [],
+    "ads": [],
+    "geolocator": [
+      "lib\\features\\worker\\data\\services\\worker_presence_publisher.dart",
+      "lib\\features\\tracking\\data\\services\\worker_location_publisher.dart",
+      "lib\\features\\booking\\presentation\\controllers\\worker_discovery_controller.dart",
+      "lib\\features\\booking\\data\\services\\booking_location_service.dart"
+    ],
+    "imagePicker": [
+      "lib\\features\\profile\\presentation\\widgets\\profile_photo_picker.dart",
+      "lib\\features\\profile\\presentation\\screens\\customer_profile_setup_screen.dart",
+      "lib\\features\\profile\\presentation\\screens\\worker_profile_setup_screen.dart",
+      "lib\\features\\profile\\presentation\\screens\\worker_profile_setup_screen_backup.dart",
+      "lib\\features\\booking\\presentation\\widgets\\booking_photo_picker.dart",
+      "lib\\features\\booking\\presentation\\screens\\booking_details_screen.dart"
+    ],
+    "messaging": [
+      "lib\\main.dart",
+      "lib\\features\\worker\\data\\services\\worker_presence_publisher.dart",
+      "lib\\features\\tracking\\data\\services\\worker_location_publisher.dart",
+      "lib\\features\\notifications\\presentation\\controllers\\notification_coordinator.dart",
+      "lib\\features\\notifications\\data\\services\\push_notification_service.dart",
+      "lib\\features\\booking\\data\\services\\booking_location_service.dart"
+    ]
+  },
+  "findings": [
+    {
+      "level": "PASS",
+      "id": "SDK_ANALYTICS_DEPENDENCY_ABSENT",
+      "message": "firebase_analytics is not a direct pubspec dependency.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "ANALYTICS_SOURCE_USAGE_NOT_FOUND",
+      "message": "No explicit FirebaseAnalytics/logEvent source use was found under lib/.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "CRASHLYTICS_NOT_FOUND",
+      "message": "No firebase_crashlytics dependency or source use was found.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "ADS_SDK_NOT_FOUND",
+      "message": "No google_mobile_ads dependency or common mobile ads source use was found.",
+      "evidence": null
+    },
+    {
+      "level": "INFO",
+      "id": "ANDROID_SOURCE_PERMISSIONS",
+      "message": "Permissions explicitly present in the app main manifest. Final merged release manifest must still be checked because plugins can contribute permissions.",
+      "evidence": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION"
+      ]
+    },
+    {
+      "level": "PASS",
+      "id": "ANDROID_FOREGROUND_LOCATION_PRESENT",
+      "message": "Fine and coarse foreground location permissions are declared in the app manifest.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "ANDROID_BACKGROUND_LOCATION_PRESENT",
+      "message": "Journey-only background location and both location foreground-service permissions are declared.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "IOS_LOCATION_USAGE_DESCRIPTION_PRESENT",
+      "message": "NSLocationWhenInUseUsageDescription is present.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "IOS_JOURNEY_BACKGROUND_LOCATION_PRESENT",
+      "message": "The accepted-journey background location purpose and mode are declared.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "IOS_CAMERA_USAGE_DESCRIPTION_PRESENT",
+      "message": "NSCameraUsageDescription is present.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "IOS_PHOTO_USAGE_DESCRIPTION_PRESENT",
+      "message": "NSPhotoLibraryUsageDescription is present.",
+      "evidence": null
+    },
+    {
+      "level": "VERIFY",
+      "id": "IOS_APP_PRIVACY_MANIFEST_NOT_FOUND",
+      "message": "No app-level ios/Runner/PrivacyInfo.xcprivacy was found. This is not automatically a violation; required-reason API use by app code and third-party SDK manifests must be checked in the final archive.",
+      "evidence": null
+    },
+    {
+      "level": "INFO",
+      "id": "FCM_PRESENT",
+      "message": "firebase_messaging is a direct dependency. Verify Android merged POST_NOTIFICATIONS behavior and iOS APNs/Firebase configuration in the release build.",
+      "evidence": [
+        "lib\\main.dart",
+        "lib\\features\\worker\\data\\services\\worker_presence_publisher.dart",
+        "lib\\features\\tracking\\data\\services\\worker_location_publisher.dart",
+        "lib\\features\\notifications\\presentation\\controllers\\notification_coordinator.dart",
+        "lib\\features\\notifications\\data\\services\\push_notification_service.dart",
+        "lib\\features\\booking\\data\\services\\booking_location_service.dart"
+      ]
+    },
+    {
+      "level": "VERIFY",
+      "id": "IOS_FIREBASE_PLIST_NOT_FOUND",
+      "message": "GoogleService-Info.plist is not present. Generated FirebaseOptions can initialize Firebase, but iOS Firebase Messaging/APNs release configuration still needs explicit verification.",
+      "evidence": null
+    },
+    {
+      "level": "VERIFY",
+      "id": "IOS_PODFILE_NOT_FOUND",
+      "message": "No ios/Podfile was found. iOS plugin build/privacy-manifest verification cannot be considered complete.",
+      "evidence": null
+    },
+    {
+      "level": "VERIFY",
+      "id": "IOS_PODFILE_LOCK_NOT_FOUND",
+      "message": "ios/Podfile.lock is absent; final iOS third-party SDK/privacy-manifest inventory must be performed after pods are resolved on macOS.",
+      "evidence": null
+    },
+    {
+      "level": "INFO",
+      "id": "PRIVACY_RELEVANT_DIRECT_DEPENDENCIES",
+      "message": "Privacy-relevant direct Flutter dependencies detected.",
+      "evidence": [
+        "firebase_core",
+        "firebase_auth",
+        "cloud_firestore",
+        "firebase_storage",
+        "firebase_messaging",
+        "google_maps_flutter",
+        "geolocator",
+        "geocoding",
+        "image_picker",
+        "permission_handler",
+        "supabase_flutter"
+      ]
+    }
+  ],
+  "claims": {
+    "releaseMergedAndroidManifestChecked": false,
+    "iosArchivePrivacyManifestsChecked": false,
+    "playConsoleUpdated": false,
+    "appStoreConnectUpdated": false,
+    "productionDeletionE2EChecked": false
+  }
+}

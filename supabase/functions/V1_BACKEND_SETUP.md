@@ -12,7 +12,14 @@ Configure these only as Supabase Edge Function secrets:
 - `FIREBASE_PRIVATE_KEY`
 - `FIREBASE_STORAGE_BUCKET`
 - `SERVLY_CRON_SECRET` (a new high-entropy value used only by the scheduler)
-- `BOOKING_EXPIRY_MINUTES` (optional, defaults to 15 and is bounded to 1-180)
+
+Marketplace deadlines are fixed in the trusted processor and Flutter policy:
+
+- Instant search: 15 minutes
+- Scheduled search: 30 minutes
+- Pending worker offer: 10 minutes
+
+Do not add an environment override for these marketplace safety deadlines.
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are
 provided by the hosted Edge Function environment. Never add any values to the
@@ -42,13 +49,13 @@ Create four authenticated Supabase Cron jobs in the Dashboard. Each must use
 HTTP `POST` and send `x-servly-cron-secret: <SERVLY_CRON_SECRET>`:
 
 - Every minute: `/functions/v1/dispatch-notifications`
-- Every 5 minutes: `/functions/v1/expire-bookings`
+- Every minute: `/functions/v1/expire-bookings`
 - Every 5 minutes: `/functions/v1/process-account-deletions`
 - Every minute: `/functions/v1/reconcile-tracking-sessions`
 
 The processors claim bounded records before work. Suggested batch limits are
-already enforced in code: 100 notifications, 100 expiring bookings, and 25
-deletion requests per invocation.
+already enforced in code: 100 notifications, up to 100 expiring bookings per
+booking type, 100 expiring offers, and 25 deletion requests per invocation.
 
 ## Firebase rules and indexes
 

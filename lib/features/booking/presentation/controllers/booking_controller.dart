@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/errors/user_facing_error.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../data/services/firestore_booking_service.dart';
 import '../../domain/entities/booking_draft.dart';
@@ -57,9 +58,16 @@ class BookingController extends ChangeNotifier {
     } on BookingServiceException catch (error) {
       _errorMessage = error.message;
       return null;
-    } catch (_) {
-      _errorMessage =
-          'Unable to create this booking. Check your connection and try again.';
+    } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('Booking creation failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+
+      _errorMessage = UserFacingError.message(
+        error,
+        fallback: 'Unable to create this booking. Please try again.',
+      );
 
       return null;
     } finally {

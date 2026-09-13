@@ -7,6 +7,7 @@ import '../../features/auth/data/services/firestore_auth_service.dart';
 import '../../features/auth/data/services/supabase_phone_auth_service.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
+import '../../features/worker/data/services/worker_presence_publisher.dart';
 import '../../features/worker/presentation/controllers/worker_home_controller.dart';
 import '../../features/booking/data/services/booking_location_service.dart';
 import '../../features/booking/presentation/controllers/booking_location_controller.dart';
@@ -14,12 +15,16 @@ import '../../features/booking/data/services/firestore_booking_service.dart';
 import '../../features/booking/presentation/controllers/booking_controller.dart';
 import '../../features/customer/presentation/controllers/customer_home_controller.dart';
 import '../../features/booking/data/services/firestore_offer_service.dart';
+import '../../features/booking/data/services/supabase_worker_discovery_service.dart';
+import '../../features/tracking/data/services/supabase_route_service.dart';
 import '../../features/tracking/data/services/supabase_tracking_service.dart';
 import '../../features/tracking/data/services/worker_location_publisher.dart';
+import '../../features/tracking/presentation/controllers/journey_route_controller.dart';
 import '../../features/tracking/presentation/controllers/tracking_controller.dart';
 import '../../features/chat/data/services/firestore_chat_service.dart';
 import '../../features/settings/data/services/account_settings_service.dart';
 import '../../features/admin/data/services/firestore_admin_service.dart';
+import '../../features/financial/data/services/firestore_financial_service.dart';
 import '../../features/chat/presentation/controllers/booking_chat_controller.dart';
 import '../../features/notifications/data/services/firestore_notification_service.dart';
 import '../../features/notifications/data/services/push_notification_service.dart';
@@ -48,6 +53,11 @@ Future<void> setupServiceLocator() async {
       FirestoreAdminService.new,
     );
   }
+  if (!serviceLocator.isRegistered<FirestoreFinancialService>()) {
+    serviceLocator.registerLazySingleton<FirestoreFinancialService>(
+      FirestoreFinancialService.new,
+    );
+  }
   if (!serviceLocator.isRegistered<FirestoreChatService>()) {
     serviceLocator.registerLazySingleton<FirestoreChatService>(
       FirestoreChatService.new,
@@ -71,15 +81,20 @@ Future<void> setupServiceLocator() async {
 
   if (!serviceLocator.isRegistered<FirebaseAuthService>()) {
     serviceLocator.registerLazySingleton<FirebaseAuthService>(
-      FirebaseAuthService.new,
+      () => FirebaseAuthService(
+        beforeSignOut: () async {
+          await serviceLocator<WorkerPresencePublisher>().stopForSignOut();
+          await serviceLocator<WorkerLocationPublisher>().stopForSignOut();
+        },
+      ),
     );
   }
   if (!serviceLocator.isRegistered<WorkerHomeController>()) {
     serviceLocator.registerFactory<WorkerHomeController>(
       () => WorkerHomeController(
         bookingService: serviceLocator<FirestoreBookingService>(),
-        offerService: serviceLocator<FirestoreOfferService>(),
         authController: serviceLocator<AuthController>(),
+        presencePublisher: serviceLocator<WorkerPresencePublisher>(),
       ),
     );
   }
@@ -178,9 +193,37 @@ Future<void> setupServiceLocator() async {
   // Supabase Live Tracking
   // ------------------------------------------------------------
 
+  if (!serviceLocator.isRegistered<SupabaseWorkerDiscoveryService>()) {
+    serviceLocator.registerLazySingleton<SupabaseWorkerDiscoveryService>(
+      SupabaseWorkerDiscoveryService.new,
+    );
+  }
+
+  if (!serviceLocator.isRegistered<WorkerPresencePublisher>()) {
+    serviceLocator.registerLazySingleton<WorkerPresencePublisher>(
+      () => WorkerPresencePublisher(
+        discoveryService: serviceLocator<SupabaseWorkerDiscoveryService>(),
+      ),
+    );
+  }
+
   if (!serviceLocator.isRegistered<SupabaseTrackingService>()) {
     serviceLocator.registerLazySingleton<SupabaseTrackingService>(
       SupabaseTrackingService.new,
+    );
+  }
+
+  if (!serviceLocator.isRegistered<SupabaseRouteService>()) {
+    serviceLocator.registerLazySingleton<SupabaseRouteService>(
+      SupabaseRouteService.new,
+    );
+  }
+
+  if (!serviceLocator.isRegistered<JourneyRouteController>()) {
+    serviceLocator.registerFactory<JourneyRouteController>(
+      () => JourneyRouteController(
+        routeService: serviceLocator<SupabaseRouteService>(),
+      ),
     );
   }
 

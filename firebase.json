@@ -3,9 +3,6 @@
     "rules": "firestore.rules.proposed",
     "indexes": "firestore.indexes.proposed.json"
   },
-  "storage": {
-    "rules": "storage.rules.proposed"
-  },
   "flutter": {
     "platforms": {
       "android": {

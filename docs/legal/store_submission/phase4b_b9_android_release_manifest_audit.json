@@ -1,0 +1,132 @@
+{
+  "phase": "4B-B9-C",
+  "title": "Android Release Manifest & Notification Audit",
+  "status": "ANDROID_RELEASE_STATIC_CLEAN",
+  "auditedAt": "2026-08-30T23:28:49.428Z",
+  "selectedManifest": "build\\app\\intermediates\\packaged_manifests\\release\\processReleaseManifestForPackage\\AndroidManifest.xml",
+  "blameReport": "build\\app\\intermediates\\manifest_merge_blame_file\\release\\processReleaseMainManifest\\manifest-merger-blame-release-report.txt",
+  "permissions": [
+    "android.permission.ACCESS_BACKGROUND_LOCATION",
+    "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.ACCESS_WIFI_STATE",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_LOCATION",
+    "android.permission.INTERNET",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.WAKE_LOCK",
+    "com.google.android.c2dm.permission.RECEIVE",
+    "com.google.android.providers.gsf.permission.READ_GSERVICES",
+    "com.systems.servly.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+  ],
+  "findings": [
+    {
+      "level": "INFO",
+      "id": "MERGED_RELEASE_MANIFEST",
+      "msg": "Merged/packaged release manifest selected for audit.",
+      "evidence": "build\\app\\intermediates\\packaged_manifests\\release\\processReleaseManifestForPackage\\AndroidManifest.xml"
+    },
+    {
+      "level": "INFO",
+      "id": "MERGED_RELEASE_PERMISSIONS",
+      "msg": "Final release permissions after manifest merging.",
+      "evidence": [
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.INTERNET",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.WAKE_LOCK",
+        "com.google.android.c2dm.permission.RECEIVE",
+        "com.google.android.providers.gsf.permission.READ_GSERVICES",
+        "com.systems.servly.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+      ]
+    },
+    {
+      "level": "PASS",
+      "id": "POST_NOTIFICATIONS_PRESENT",
+      "msg": "POST_NOTIFICATIONS is present in the merged release manifest.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "FOREGROUND_LOCATION_PRESENT",
+      "msg": "Fine and coarse foreground location permissions are present in the merged release manifest.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "BACKGROUND_LOCATION_PRESENT",
+      "msg": "Background location is present for accepted worker journeys.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "LOCATION_FOREGROUND_SERVICE_PRESENT",
+      "msg": "Location foreground-service permissions are present for journey continuity.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "LEGACY_STORAGE_ABSENT",
+      "msg": "No legacy READ/WRITE_EXTERNAL_STORAGE permission is present.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "ANDROID_MEDIA_PERMISSION_ABSENT",
+      "msg": "No READ_MEDIA_* permission is present in the merged release manifest.",
+      "evidence": null
+    },
+    {
+      "level": "INFO",
+      "id": "ANDROID_CAMERA_PERMISSION_ABSENT",
+      "msg": "CAMERA is not in the merged release manifest. This can be valid for intent/system-picker based capture; physical camera flow still needs testing.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "INTERNET_PRESENT",
+      "msg": "INTERNET permission is present.",
+      "evidence": null
+    },
+    {
+      "level": "INFO",
+      "id": "TARGET_SDK",
+      "msg": "Merged manifest targetSdkVersion=36.",
+      "evidence": null
+    },
+    {
+      "level": "PASS",
+      "id": "TARGET_SDK_NOTIFICATION_MODEL",
+      "msg": "Target SDK is Android 13+ so runtime POST_NOTIFICATIONS handling is applicable.",
+      "evidence": null
+    },
+    {
+      "level": "INFO",
+      "id": "MANIFEST_MERGER_BLAME_REPORT",
+      "msg": "Manifest merger blame/provenance report found.",
+      "evidence": "build\\app\\intermediates\\manifest_merge_blame_file\\release\\processReleaseMainManifest\\manifest-merger-blame-release-report.txt"
+    },
+    {
+      "level": "INFO",
+      "id": "POST_NOTIFICATIONS_PROVENANCE",
+      "msg": "Manifest merger report contains POST_NOTIFICATIONS provenance.",
+      "evidence": [
+        "33-->[:firebase_messaging] F:\\servly\\build\\firebase_messaging\\intermediates\\merged_manifest\\release\\processReleaseManifest\\AndroidManifest.xml:9:5-79\n33-->[:firebase_messaging] F:\\servly\\build\\firebase_messaging\\intermediates\\merged_manifest\\release\\processReleaseManifest\\AndroidManifest.xml:9:22-76\n34    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />\n34-->[:firebase_messaging] F:\\servly\\build\\firebase_messaging\\intermediates\\merged_manifest\\release\\processReleaseManifest\\AndroidManifest.xml:11:5-77\n34-->[:firebase_messaging] F:\\servly\\build\\firebase_messaging\\intermediates\\merged_manifest\\release\\processReleaseManifest\\AndroidManifest.xml:11:22-74\n35"
+      ]
+    }
+  ],
+  "claims": {
+    "releaseApkBuilt": true,
+    "mergedReleaseManifestChecked": true,
+    "physicalAndroidNotificationPermissionFlowChecked": false,
+    "physicalPushDeliveryChecked": false,
+    "playConsoleUpdated": false
+  }
+}

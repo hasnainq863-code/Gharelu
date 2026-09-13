@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "46888502232",
+    "project_id": "servly-stg-260902-2320-225",
+    "storage_bucket": "servly-stg-260902-2320-225.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:46888502232:android:eb0a74a0c3011b2960e8ad",
+        "android_client_info": {
+          "package_name": "com.systems.servly"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBnkybTuzWmIBXVZhTSZ3jwax-1sU4uS_Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:46888502232:android:4ff64b677ba9ef8760e8ad",
+        "android_client_info": {
+          "package_name": "com.systems.servly.staging"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBnkybTuzWmIBXVZhTSZ3jwax-1sU4uS_Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

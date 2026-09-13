@@ -1,0 +1,29 @@
+{
+  "phase": "4B-B8",
+  "title": "Store Privacy & Submission Alignment",
+  "prepared_date": "2026-08-20",
+  "submission_performed": false,
+  "play_console_updated": false,
+  "app_store_connect_updated": false,
+  "privacy_policy_url": "https://servly-c4e80.web.app/privacy",
+  "external_account_deletion_url": "https://servly-c4e80.web.app/delete-account",
+  "terms_url_status": "DEFERRED_UNTIL_OFFICIAL_EMAIL",
+  "support_url_status": "DEFERRED_UNTIL_OFFICIAL_EMAIL",
+  "community_standards_url_status": "DEFERRED_UNTIL_OFFICIAL_EMAIL",
+  "official_support_legal_privacy_email_status": "TBD",
+  "controlled_real_account_deletion_e2e_status": "DEFERRED_BY_USER",
+  "google_play_data_safety_status": "DRAFT_NOT_SUBMITTED",
+  "google_play_account_deletion_url_entry_status": "PENDING_PLAY_CONSOLE",
+  "google_play_target_audience_status": "DECISION_REQUIRED",
+  "google_play_content_rating_status": "PENDING_PLAY_CONSOLE",
+  "apple_privacy_policy_url_entry_status": "PENDING_APP_STORE_CONNECT",
+  "apple_app_privacy_status": "DRAFT_NOT_SUBMITTED",
+  "apple_age_rating_status": "PENDING_APP_STORE_CONNECT",
+  "apple_account_deletion_review_status": "IMPLEMENTED_LOCALLY_AND_BACKEND_PREREQS_DEPLOYED_REAL_E2E_DEFERRED",
+  "current_code_inventory": {
+    "active_firebase_analytics_found": false,
+    "active_crashlytics_found": false,
+    "active_admob_or_mobile_ads_found": false,
+    "advertising_found": false
+  }
+}

@@ -1,195 +1,136 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import {
+  clientAddress,
+  enforceRateLimits,
+  readBoundedJsonObject,
+} from '../_shared/edge_security.ts';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers':
-      'authorization, x-client-info, apikey, content-type',
+    'authorization, x-client-info, apikey, content-type',
 };
+const maximumRequestBodyBytes = 256;
+const maximumPhoneInputLength = 32;
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', {
-      headers: corsHeaders,
-    });
+Deno.serve(async (request) => {
+  if (request.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
   }
-
-  if (req.method !== 'POST') {
-    return new Response(
-      JSON.stringify({
-        error: 'Method not allowed',
-      }),
-      {
-        status: 405,
-        headers: {
-          ...corsHeaders,
-          'Content-Type': 'application/json',
-        },
-      },
-    );
+  if (request.method !== 'POST') {
+    return jsonResponse({ error: 'Method not allowed.' }, 405);
   }
 
   try {
-    finalBody:
-    {
-      const body = await req.json();
+    if (!request.headers.get('content-type')?.toLowerCase().startsWith(
+      'application/json',
+    )) {
+      return jsonResponse({ error: 'Invalid request.' }, 400);
+    }
 
-      const phone =
-        typeof body?.phone === 'string'
-          ? body.phone.trim()
-          : '';
+    const bodyResult = await readBoundedJsonObject(
+      request,
+      maximumRequestBodyBytes,
+    );
+    if (bodyResult.kind === 'too-large') {
+      return jsonResponse({ error: 'Request is too large.' }, 413);
+    }
+    if (
+      bodyResult.kind !== 'ok' ||
+      !Object.keys(bodyResult.body).every((key) => key === 'phone') ||
+      Object.keys(bodyResult.body).length !== 1
+    ) {
+      return jsonResponse({ error: 'Invalid request.' }, 400);
+    }
 
-      if (!phone) {
-        return new Response(
-          JSON.stringify({
-            error: 'Phone number is required.',
-          }),
-          {
-            status: 400,
-            headers: {
-              ...corsHeaders,
-              'Content-Type': 'application/json',
-            },
-          },
-        );
-      }
+    const phone = normalizePakistaniPhone(bodyResult.body.phone);
+    if (phone == null) {
+      return jsonResponse({ error: 'Invalid phone number.' }, 400);
+    }
 
-      if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
-        return new Response(
-          JSON.stringify({
-            error: 'Invalid phone number.',
-          }),
-          {
-            status: 400,
-            headers: {
-              ...corsHeaders,
-              'Content-Type': 'application/json',
-            },
-          },
-        );
-      }
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim();
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
+    if (!supabaseUrl || !serviceRoleKey) {
+      console.error('check-phone server configuration is incomplete.');
+      return jsonResponse({ error: 'Server configuration error.' }, 500);
+    }
 
-      const supabaseUrl =
-        Deno.env.get('SUPABASE_URL');
-
-      const serviceRoleKey =
-        Deno.env.get(
-          'SUPABASE_SERVICE_ROLE_KEY',
-        );
-
-      if (!supabaseUrl || !serviceRoleKey) {
-        console.error(
-          'Missing Supabase server credentials.',
-        );
-
-        return new Response(
-          JSON.stringify({
-            error: 'Server configuration error.',
-          }),
-          {
-            status: 500,
-            headers: {
-              ...corsHeaders,
-              'Content-Type': 'application/json',
-            },
-          },
-        );
-      }
-
-      const admin = createClient(
-        supabaseUrl,
-        serviceRoleKey,
-        {
-          auth: {
-            autoRefreshToken: false,
-            persistSession: false,
-          },
-        },
-      );
-
-      let page = 1;
-      const perPage = 1000;
-      let exists = false;
-
-      while (true) {
-        const {
-          data,
-          error,
-        } = await admin.auth.admin.listUsers({
-          page,
-          perPage,
-        });
-
-        if (error) {
-          console.error(
-            'listUsers failed:',
-            error.message,
-          );
-
-          return new Response(
-            JSON.stringify({
-              error: 'Unable to check account.',
-            }),
-            {
-              status: 500,
-              headers: {
-                ...corsHeaders,
-                'Content-Type': 'application/json',
-              },
-            },
-          );
-        }
-
-        const users = data?.users ?? [];
-
-        exists = users.some((user) => {
-          if (user.phone?.trim() !== phone) {
-            return false;
-          }
-
-          return user.user_metadata?.servlyRegistrationComplete !== false;
-        });
-
-        if (exists) {
-          break;
-        }
-
-        if (users.length < perPage) {
-          break;
-        }
-
-        page += 1;
-      }
-
-      return new Response(
-        JSON.stringify({
-          exists,
-        }),
-        {
-          status: 200,
-          headers: {
-            ...corsHeaders,
-            'Content-Type': 'application/json',
-          },
-        },
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const address = clientAddress(request);
+    const limits = [
+      {
+        bucket: 'check_phone_phone' as const,
+        identifier: phone,
+        windowSeconds: 600,
+        requestLimit: 5,
+      },
+      ...(address == null
+        ? []
+        : [{
+          bucket: 'check_phone_ip' as const,
+          identifier: address,
+          windowSeconds: 600,
+          requestLimit: 30,
+        }]),
+    ];
+    if (!await enforceRateLimits(admin, serviceRoleKey, limits)) {
+      return jsonResponse(
+        { error: 'Too many requests. Please try again later.' },
+        429,
+        { 'Retry-After': '600' },
       );
     }
-  } catch (error) {
-    console.error(
-      'check-phone exception:',
-      error,
-    );
 
-    return new Response(
-      JSON.stringify({
-        error: 'Unable to check account.',
-      }),
-      {
-        status: 500,
-        headers: {
-          ...corsHeaders,
-          'Content-Type': 'application/json',
-        },
-      },
+    const { data: exists, error } = await admin.rpc(
+      'servly_phone_account_exists',
+      { target_phone: phone },
     );
+    if (error || typeof exists !== 'boolean') {
+      console.error('check-phone account lookup failed.');
+      return jsonResponse({ error: 'Unable to check account.' }, 500);
+    }
+
+    return jsonResponse({ exists });
+  } catch (_) {
+    console.error('check-phone request failed.');
+    return jsonResponse({ error: 'Unable to check account.' }, 500);
   }
 });
+
+function normalizePakistaniPhone(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > maximumPhoneInputLength) {
+    return null;
+  }
+  const input = value.trim();
+  if (!/^[+0-9\s().-]+$/.test(input)) return null;
+
+  const compact = input.replace(/[\s().-]/g, '');
+  const normalized = compact.startsWith('+923')
+    ? compact
+    : compact.startsWith('923')
+    ? `+${compact}`
+    : compact.startsWith('03')
+    ? `+92${compact.substring(1)}`
+    : '';
+  return /^\+923\d{9}$/.test(normalized) ? normalized : null;
+}
+
+function jsonResponse(
+  body: Record<string, unknown>,
+  status = 200,
+  additionalHeaders: Record<string, string> = {},
+): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      ...corsHeaders,
+      'Cache-Control': 'no-store',
+      'Content-Type': 'application/json',
+      'X-Content-Type-Options': 'nosniff',
+      ...additionalHeaders,
+    },
+  });
+}

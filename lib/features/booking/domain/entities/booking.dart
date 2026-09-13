@@ -1,4 +1,6 @@
 import 'booking_type.dart';
+import '../cleaning_pricing_rules.dart';
+import '../trade_negotiation_rules.dart';
 
 enum BookingStatus {
   searching,
@@ -30,6 +32,15 @@ class Booking {
     this.selectedWorkerId,
     this.acceptedOfferId,
     this.acceptedPrice,
+    this.durationHours,
+    this.customerHourlyRate,
+    this.agreedHourlyRate,
+    this.agreedTotal,
+    this.customerTradeOffer,
+    this.tradeOfferType,
+    this.tradeStage,
+    this.inspectionFee,
+    this.agreedTradePrice,
   });
 
   final String id;
@@ -56,6 +67,21 @@ class Booking {
   final String? selectedWorkerId;
   final String? acceptedOfferId;
   final double? acceptedPrice;
+
+  final int? durationHours;
+  final int? customerHourlyRate;
+  final int? agreedHourlyRate;
+  final int? agreedTotal;
+
+  final int? customerTradeOffer;
+  final TradeOfferType? tradeOfferType;
+  final String? tradeStage;
+  final int? inspectionFee;
+  final int? agreedTradePrice;
+
+  bool get isCleaning => CleaningPricingRules.isCleaningService(serviceId);
+
+  bool get isTradeService => TradeNegotiationRules.isTradeService(serviceId);
 
   final DateTime createdAt;
 }

@@ -273,7 +273,9 @@ class CustomerHomeController extends ChangeNotifier {
   // ============================================================
 
   bool canCreateNewBooking() {
-    return !hasActiveBooking && !_isActiveBookingLoading;
+    return !hasActiveBooking &&
+        !_isActiveBookingLoading &&
+        _activeBookingError == null;
   }
 
   String? get newBookingBlockedMessage {
@@ -286,6 +288,10 @@ class CustomerHomeController extends ChangeNotifier {
           'Complete or cancel it before booking another service.';
     }
 
+    if (_activeBookingError != null) {
+      return _activeBookingError;
+    }
+
     return null;
   }
 
@@ -295,16 +301,16 @@ class CustomerHomeController extends ChangeNotifier {
 
   final List<ServiceCategory> _categories = const [
     ServiceCategory(
-      id: 'electrician',
-      name: 'Electrician',
-      description: 'Wiring, switches and electrical repairs',
-      icon: Icons.electrical_services_rounded,
-    ),
-    ServiceCategory(
       id: 'plumber',
       name: 'Plumber',
       description: 'Leaks, pipes, taps and water fittings',
       icon: Icons.plumbing_rounded,
+    ),
+    ServiceCategory(
+      id: 'electrician',
+      name: 'Electrician',
+      description: 'Wiring, switches and electrical repairs',
+      icon: Icons.electrical_services_rounded,
     ),
     ServiceCategory(
       id: 'cleaner',
@@ -319,16 +325,10 @@ class CustomerHomeController extends ChangeNotifier {
       icon: Icons.soup_kitchen_rounded,
     ),
     ServiceCategory(
-      id: 'mover',
-      name: 'Mover',
-      description: 'Moving, lifting and shifting assistance',
-      icon: Icons.local_shipping_rounded,
-    ),
-    ServiceCategory(
-      id: 'helper',
-      name: 'Helper',
-      description: 'Everyday household and general assistance',
-      icon: Icons.handyman_rounded,
+      id: 'driver',
+      name: 'Driver',
+      description: 'Professional drivers for your travel need',
+      icon: Icons.directions_car,
     ),
   ];
 

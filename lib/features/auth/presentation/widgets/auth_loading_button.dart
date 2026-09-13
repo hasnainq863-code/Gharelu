@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/loading/servly_loading.dart';
+
+import '../../../../core/design_system/design_system.dart';
+
 class AuthLoadingButton extends StatelessWidget {
   const AuthLoadingButton({
     required this.text,
@@ -16,21 +20,11 @@ class AuthLoadingButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [colorScheme.primary, colorScheme.secondary],
-        ),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: colorScheme.primary.withValues(alpha: 0.24),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        gradient: AppGradients.primary,
+        borderRadius: BorderRadius.circular(17),
+        boxShadow: AppShadows.blueGlow,
       ),
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
@@ -42,20 +36,17 @@ class AuthLoadingButton extends StatelessWidget {
           disabledBackgroundColor: Colors.transparent,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(17),
           ),
         ),
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 220),
           child: isLoading
-              ? const SizedBox(
-                  key: ValueKey<String>('loading'),
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: Colors.white,
-                  ),
+              ? ServlyProcessingLabel(
+                  key: const ValueKey<String>('processing'),
+                  label: ServlyLoadingText.forAction(text),
+                  icon: icon,
+                  color: Colors.white,
                 )
               : Row(
                   key: const ValueKey<String>('label'),

@@ -6,11 +6,13 @@ class BookingLocationResult {
     required this.latitude,
     required this.longitude,
     required this.detectedAddress,
+    required this.serviceCity,
   });
 
   final double latitude;
   final double longitude;
   final String detectedAddress;
+  final String? serviceCity;
 }
 
 class BookingLocationException implements Exception {
@@ -62,7 +64,7 @@ class BookingLocationService {
       ),
     );
 
-    final address = await _resolveAddress(
+    final resolved = await _resolveLocation(
       latitude: position.latitude,
       longitude: position.longitude,
     );
@@ -70,11 +72,42 @@ class BookingLocationService {
     return BookingLocationResult(
       latitude: position.latitude,
       longitude: position.longitude,
-      detectedAddress: address,
+      detectedAddress: resolved.address,
+      serviceCity: resolved.serviceCity,
     );
   }
 
-  Future<String> _resolveAddress({
+  Future<BookingLocationResult> getLocationFromCoordinates({
+    required double latitude,
+    required double longitude,
+  }) async {
+    if (!latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180) {
+      throw const BookingLocationException(
+        'The selected map location is invalid. Please choose another point.',
+      );
+    }
+
+    final resolved = await _resolveLocation(
+      latitude: latitude,
+      longitude: longitude,
+    );
+
+    return BookingLocationResult(
+      latitude: latitude,
+      longitude: longitude,
+      detectedAddress: resolved.address == 'Current location detected'
+          ? 'Selected map location'
+          : resolved.address,
+      serviceCity: resolved.serviceCity,
+    );
+  }
+
+  Future<_ResolvedBookingLocation> _resolveLocation({
     required double latitude,
     required double longitude,
   }) async {
@@ -85,7 +118,10 @@ class BookingLocationService {
       );
 
       if (placemarks.isEmpty) {
-        return 'Current location detected';
+        return const _ResolvedBookingLocation(
+          address: 'Current location detected',
+          serviceCity: null,
+        );
       }
 
       final place = placemarks.first;
@@ -102,15 +138,47 @@ class BookingLocationService {
           .toSet()
           .toList();
 
-      if (parts.isEmpty) {
-        return 'Current location detected';
+      final serviceCity = _canonicalServiceCity(<String?>[
+        place.locality,
+        place.subAdministrativeArea,
+        place.administrativeArea,
+      ]);
+
+      return _ResolvedBookingLocation(
+        address: parts.isEmpty ? 'Current location detected' : parts.join(', '),
+        serviceCity: serviceCity,
+      );
+    } catch (_) {
+      return const _ResolvedBookingLocation(
+        address: 'Current location detected',
+        serviceCity: null,
+      );
+    }
+  }
+
+  static String? _canonicalServiceCity(Iterable<String?> candidates) {
+    for (final candidate in candidates) {
+      final normalized = candidate
+          ?.trim()
+          .toLowerCase()
+          .replaceAll(RegExp(r'[^a-z]+'), ' ')
+          .trim();
+
+      if (normalized == null || normalized.isEmpty) {
+        continue;
       }
 
-      return parts.join(', ');
-    } catch (_) {
-      // Coordinates can still be used if reverse geocoding fails.
-      return 'Current location detected';
+      if (normalized == 'islamabad' ||
+          normalized.contains('islamabad capital')) {
+        return 'islamabad';
+      }
+
+      if (normalized == 'rawalpindi' || normalized.contains('rawalpindi')) {
+        return 'rawalpindi';
+      }
     }
+
+    return null;
   }
 
   Future<bool> openLocationSettings() {
@@ -120,4 +188,14 @@ class BookingLocationService {
   Future<bool> openAppSettings() {
     return Geolocator.openAppSettings();
   }
+}
+
+class _ResolvedBookingLocation {
+  const _ResolvedBookingLocation({
+    required this.address,
+    required this.serviceCity,
+  });
+
+  final String address;
+  final String? serviceCity;
 }

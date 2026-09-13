@@ -22,19 +22,59 @@ class WorkerLocation {
 
   final DateTime updatedAt;
 
-  factory WorkerLocation.fromMap(Map<String, dynamic> map) {
+  static WorkerLocation? tryFromMap(Map<String, dynamic> map) {
+    final bookingId = map['booking_id'];
+    final workerId = map['worker_id'];
+    final latitudeValue = map['latitude'];
+    final longitudeValue = map['longitude'];
+    final updatedAtValue = map['updated_at'];
+
+    if (bookingId is! String ||
+        bookingId.trim().isEmpty ||
+        workerId is! String ||
+        workerId.trim().isEmpty ||
+        latitudeValue is! num ||
+        longitudeValue is! num ||
+        updatedAtValue is! String) {
+      return null;
+    }
+
+    final latitude = latitudeValue.toDouble();
+    final longitude = longitudeValue.toDouble();
+    final updatedAt = DateTime.tryParse(updatedAtValue);
+    if (!latitude.isFinite ||
+        !longitude.isFinite ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180 ||
+        updatedAt == null) {
+      return null;
+    }
+
+    double? optionalNumber(String key) {
+      final value = map[key];
+      return value is num ? value.toDouble() : null;
+    }
+
     return WorkerLocation(
-      bookingId: map['booking_id'] as String? ?? '',
-      workerId: map['worker_id'] as String? ?? '',
-      latitude: (map['latitude'] as num).toDouble(),
-      longitude: (map['longitude'] as num).toDouble(),
-      heading: (map['heading'] as num?)?.toDouble(),
-      speed: (map['speed'] as num?)?.toDouble(),
-      accuracy: (map['accuracy'] as num?)?.toDouble(),
-      updatedAt:
-          DateTime.tryParse(map['updated_at'] as String? ?? '') ??
-          DateTime.now(),
+      bookingId: bookingId,
+      workerId: workerId,
+      latitude: latitude,
+      longitude: longitude,
+      heading: optionalNumber('heading'),
+      speed: optionalNumber('speed'),
+      accuracy: optionalNumber('accuracy'),
+      updatedAt: updatedAt,
     );
+  }
+
+  factory WorkerLocation.fromMap(Map<String, dynamic> map) {
+    final location = tryFromMap(map);
+    if (location == null) {
+      throw const FormatException('Invalid worker location payload.');
+    }
+    return location;
   }
 
   Map<String, dynamic> toMap() {

@@ -18,7 +18,9 @@ class NotificationRouteResolver {
     required ServlyNotificationType? type,
     required Map<String, dynamic> data,
   }) {
-    final bookingId = data['bookingId'] as String?;
+    final rawBookingId = data['bookingId'];
+    final bookingId = rawBookingId is String ? rawBookingId : null;
+
     return switch (type) {
       ServlyNotificationType.newBooking => const NotificationRouteTarget(
         route: AppRoutes.worker,

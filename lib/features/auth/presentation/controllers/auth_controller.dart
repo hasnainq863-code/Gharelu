@@ -39,18 +39,18 @@ class AuthController extends ChangeNotifier {
   bool get isAuthenticated => _currentUser != null;
 
   bool get hasSelectedRole {
-    final role = _currentUser?.role?.trim();
+    final mode = _currentUser?.effectiveActiveMode;
 
-    return role != null && role.isNotEmpty;
+    return mode != null;
   }
 
   bool _isValidEmail(String email) {
     return RegExp(r'^[\w.+-]+@[\w-]+\.[\w.-]+$').hasMatch(email);
   }
 
-  bool get isCustomer => _currentUser?.role == 'customer';
+  bool get isCustomer => _currentUser?.isCustomerMode ?? false;
 
-  bool get isWorker => _currentUser?.role == 'worker';
+  bool get isWorker => _currentUser?.isWorkerMode ?? false;
 
   Future<void> loadCurrentUser() async {
     if (_isLoading) {
@@ -324,15 +324,15 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  Future<bool> updateRole(String role) async {
+  Future<bool> updateMode(String mode) async {
     if (_isLoading) {
       return false;
     }
 
-    final normalizedRole = role.trim().toLowerCase();
+    final normalizedMode = mode.trim().toLowerCase();
 
-    if (!_isSupportedRole(normalizedRole)) {
-      _setError('Invalid role selected.');
+    if (!_isSupportedMode(normalizedMode)) {
+      _setError('Invalid mode selected.');
       return false;
     }
 
@@ -352,7 +352,7 @@ class AuthController extends ChangeNotifier {
       return false;
     }
 
-    if (user.role == normalizedRole) {
+    if (user.effectiveActiveMode == normalizedMode) {
       clearError();
       return true;
     }
@@ -362,9 +362,16 @@ class AuthController extends ChangeNotifier {
     try {
       final updatedAt = DateTime.now();
 
-      await _authRepository.updateUserRole(uid: user.uid, role: normalizedRole);
+      await _authRepository.updateUserMode(uid: user.uid, mode: normalizedMode);
 
-      _currentUser = user.copyWith(role: normalizedRole, updatedAt: updatedAt);
+      final gainsWorkerCapability =
+          normalizedMode == 'worker' && !user.hasWorkerCapability;
+
+      _currentUser = user.copyWith(
+        role: gainsWorkerCapability ? 'worker' : user.role ?? normalizedMode,
+        activeMode: normalizedMode,
+        updatedAt: updatedAt,
+      );
 
       return true;
     } catch (error) {
@@ -381,28 +388,29 @@ class AuthController extends ChangeNotifier {
       return false;
     }
 
-    final currentUid = _currentUser?.uid;
-
-    if (currentUid == null || currentUid.trim().isEmpty) {
-      _setError('No authenticated user was found.');
-      return false;
-    }
-
     _beginOperation();
 
     try {
-      final profile = await _authRepository.getUserProfile(currentUid);
+      // Re-enter the canonical authentication boundary instead of trusting
+      // the UID cached in _currentUser. AuthRepositoryImpl verifies that
+      // Supabase, Firebase and Firestore resolve to one Servly identity.
+      final refreshedUser = await _authRepository.getCurrentUser();
 
-      if (profile == null) {
-        _setError('Your user profile could not be found.');
+      if (refreshedUser == null) {
+        _currentUser = null;
+        _setError('No authenticated user was found.');
         return false;
       }
 
-      _currentUser = profile;
+      _currentUser = refreshedUser;
+      clearError();
+
       return true;
     } catch (error) {
+      // Identity/session disagreement must fail closed. Never leave a stale
+      // Firebase/Firestore profile usable after Supabase identity changes.
+      _currentUser = null;
       _setError(_messageFromError(error));
-
       return false;
     } finally {
       _endOperation();
@@ -425,7 +433,7 @@ class AuthController extends ChangeNotifier {
       return false;
     }
 
-    if (user.role != 'customer') {
+    if (!user.isCustomerMode) {
       _setError(
         'Customer profile setup is only available for customer accounts.',
       );
@@ -574,8 +582,8 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool _isSupportedRole(String role) {
-    return role == 'customer' || role == 'worker';
+  bool _isSupportedMode(String mode) {
+    return mode == 'customer' || mode == 'worker';
   }
 
   bool _isValidInternationalPhoneNumber(String phoneNumber) {
@@ -594,6 +602,8 @@ class AuthController extends ChangeNotifier {
       'Exception: ',
       'FirebaseAuthException: ',
       'StateError: ',
+      'SupabasePhoneAuthException: ',
+      'AuthException: ',
     ];
 
     for (final prefix in removablePrefixes) {
@@ -604,27 +614,77 @@ class AuthController extends ChangeNotifier {
 
     final lowerMessage = message.toLowerCase();
 
+    // --------------------------------------------------
+    // NETWORK / CONNECTION
+    // --------------------------------------------------
+
+    if (lowerMessage.contains('socket') ||
+        lowerMessage.contains('network') ||
+        lowerMessage.contains('failed host lookup') ||
+        lowerMessage.contains('connection refused') ||
+        lowerMessage.contains('connection timed out') ||
+        lowerMessage.contains('clientexception')) {
+      return 'Unable to connect. Check your internet connection and try again.';
+    }
+
+    // --------------------------------------------------
+    // RATE LIMIT
+    // --------------------------------------------------
+
+    if (lowerMessage.contains('too many') ||
+        lowerMessage.contains('rate limit') ||
+        lowerMessage.contains('rate_limit')) {
+      return 'Too many attempts. Please try again later.';
+    }
+
+    // --------------------------------------------------
+    // PASSWORD LOGIN
+    // --------------------------------------------------
+
     if (lowerMessage.contains('invalid login credentials') ||
         lowerMessage.contains('invalid credentials')) {
       return 'Phone number or password is incorrect.';
     }
 
-    if (lowerMessage.contains('otp') ||
-        lowerMessage.contains('token has expired') ||
-        lowerMessage.contains('token is invalid')) {
+    // --------------------------------------------------
+    // OTP VERIFICATION
+    // IMPORTANT:
+    // Do NOT simply check "contains('otp')".
+    // signInWithOtp errors can also contain "otp".
+    // --------------------------------------------------
+
+    if (lowerMessage.contains('token has expired') ||
+        lowerMessage.contains('token is invalid') ||
+        lowerMessage.contains('invalid token') ||
+        lowerMessage.contains('otp expired') ||
+        lowerMessage.contains('invalid otp') ||
+        lowerMessage.contains('otp code is invalid') ||
+        lowerMessage.contains('verification code is invalid')) {
       return 'The verification code is incorrect or has expired.';
     }
 
-    if (lowerMessage.contains('too many') ||
-        lowerMessage.contains('rate limit')) {
-      return 'Too many attempts. Please try again later.';
+    // --------------------------------------------------
+    // PHONE NUMBER
+    // --------------------------------------------------
+
+    if (lowerMessage.contains('invalid phone') ||
+        lowerMessage.contains('phone number is invalid')) {
+      return 'Please enter a valid Pakistani mobile number.';
     }
 
-    if (lowerMessage.contains('socket') ||
-        lowerMessage.contains('network') ||
-        lowerMessage.contains('failed host lookup')) {
-      return 'Unable to connect. Check your internet connection and try again.';
+    // --------------------------------------------------
+    // SMS / OTP SENDING
+    // --------------------------------------------------
+
+    if (lowerMessage.contains('sms') ||
+        lowerMessage.contains('send') ||
+        lowerMessage.contains('provider')) {
+      return 'Unable to send the verification code. Please try again.';
     }
+
+    // --------------------------------------------------
+    // FALLBACK
+    // --------------------------------------------------
 
     return 'Unable to complete authentication. Please try again.';
   }

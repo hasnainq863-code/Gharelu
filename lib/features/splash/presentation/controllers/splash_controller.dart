@@ -1,48 +1,27 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/routes/app_routes.dart';
-import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../auth/presentation/auth_destination.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../onboarding/presentation/controllers/onboarding_controller.dart';
 
 class SplashController {
   SplashController._();
 
-  static Future<void> start(BuildContext context) async {
-    // Keep splash visible briefly so the app does not flash
-    // directly into the next screen.
-    await Future.delayed(const Duration(seconds: 2));
-
-    if (!context.mounted) {
-      return;
-    }
-
+  /// Resolves where Servly should go after the splash finishes.
+  ///
+  /// This method does NOT navigate by itself.
+  static Future<String> resolveDestination() async {
     final onboardingCompleted = await OnboardingController.isCompleted();
 
-    if (!context.mounted) {
-      return;
-    }
-
     if (!onboardingCompleted) {
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        AppRoutes.onboarding,
-        (route) => false,
-      );
-
-      return;
+      return AppRoutes.onboarding;
     }
 
     final authController = serviceLocator<AuthController>();
 
     await authController.loadCurrentUser();
-
-    if (!context.mounted) {
-      return;
-    }
 
     final user = authController.currentUser;
 
@@ -51,19 +30,22 @@ class SplashController {
     // ============================================================
 
     if (user == null) {
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        AppRoutes.phoneLogin,
-        (route) => false,
-      );
+      return AppRoutes.phoneLogin;
+    }
 
+    // ============================================================
+    // AUTHENTICATED
+    // ============================================================
+
+    return routeForAuthenticatedUser(user);
+  }
+
+  /// Navigates to the route already resolved above.
+  static void navigateToDestination(BuildContext context, String destination) {
+    if (!context.mounted) {
       return;
     }
 
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      routeForAuthenticatedUser(user),
-      (route) => false,
-    );
+    Navigator.pushNamedAndRemoveUntil(context, destination, (route) => false);
   }
 }

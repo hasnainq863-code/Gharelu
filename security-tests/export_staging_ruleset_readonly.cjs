@@ -1,0 +1,10 @@
+const fs=require('fs'),path=require('path'),crypto=require('crypto');
+const L=path.join(process.env.APPDATA,'npm','node_modules','firebase-tools','lib');
+const {getGlobalDefaultAccount,setActiveAccount}=require(path.join(L,'auth.js'));
+const {requireAuth}=require(path.join(L,'requireAuth.js'));
+const {getRulesetContent}=require(path.join(L,'gcp','rules.js'));
+const TARGET='testserve-b85f8',PRODUCTION='servly-c4e80';
+const RULESET=process.argv[2],OUTPUT=process.argv[3],REPORT=process.argv[4];
+const sha=v=>crypto.createHash('sha256').update(v).digest('hex').toUpperCase();
+const norm=s=>s.replace(/\r\n/g,'\n').replace(/\r/g,'\n').trim();
+(async()=>{if(TARGET===PRODUCTION||!/^projects\/testserve-b85f8\/rulesets\/[0-9a-f-]+$/.test(RULESET||''))throw Error('STOP unsafe target/ruleset');const a=getGlobalDefaultAccount();if(!a)throw Error('STOP no Firebase account');const o={project:TARGET};setActiveAccount(o,a);await requireAuth(o);const files=await getRulesetContent(RULESET);const fire=files.find(x=>x.name==='firestore.rules');if(!fire)throw Error('STOP firestore.rules missing');const raw=Buffer.from(fire.content,'utf8');fs.writeFileSync(OUTPUT,raw);const r={generatedAt:new Date().toISOString(),mode:'READ_ONLY_RULESET_EXPORT',target:TARGET,rulesetName:RULESET,output:path.resolve(OUTPUT),bytes:raw.length,rawSha256:sha(raw),normalizedSha256:sha(Buffer.from(norm(fire.content),'utf8')),account:a.user?.email||'UNKNOWN',firebaseOperations:{getRulesetContent:1,mutations:0},productionMutated:false};fs.writeFileSync(REPORT,JSON.stringify(r,null,2)+'\n');console.log(JSON.stringify(r,null,2));})().catch(e=>{console.error(e.stack||e);process.exit(1)});

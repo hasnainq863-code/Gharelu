@@ -46,7 +46,7 @@ class AuthTextField extends StatelessWidget {
         hintText: hint,
         prefixIcon: Icon(prefixIcon, color: colorScheme.primary),
         filled: true,
-        fillColor: colorScheme.surface.withValues(alpha: 0.88),
+        fillColor: Colors.white.withValues(alpha: 0.62),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 18,
           vertical: 18,

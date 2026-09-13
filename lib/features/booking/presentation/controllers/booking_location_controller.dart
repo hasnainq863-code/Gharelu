@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import 'package:servly/features/booking/data/services/booking_location_service.dart';
+import '../../data/services/booking_location_service.dart';
 
 class BookingLocationController extends ChangeNotifier {
   BookingLocationController({BookingLocationService? locationService})
@@ -40,6 +40,12 @@ class BookingLocationController extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  void useSelectedLocation(BookingLocationResult location) {
+    _location = location;
+    _errorMessage = null;
+    notifyListeners();
   }
 
   Future<void> openLocationSettings() {

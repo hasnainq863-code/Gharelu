@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/loading/servly_loading.dart';
+
+import '../../../../core/design_system/design_system.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/routes/app_routes.dart';
+import '../../../../shared/widgets/surfaces/servly_background.dart';
+import '../../../../shared/widgets/surfaces/servly_glass_surface.dart';
 import '../../domain/entities/booking_draft.dart';
 import '../../domain/entities/worker_search_arguments.dart';
 import '../controllers/booking_controller.dart';
@@ -24,14 +29,18 @@ class _BookingLocationScreenState extends State<BookingLocationScreen> {
 
   final TextEditingController _landmarkController = TextEditingController();
 
+  // ==========================================================================
+  // LIFECYCLE
+  // ==========================================================================
+
   @override
   void initState() {
     super.initState();
 
     _controller = serviceLocator<BookingLocationController>();
-    _controller.addListener(_onControllerChanged);
-
     _bookingController = serviceLocator<BookingController>();
+
+    _controller.addListener(_onControllerChanged);
     _bookingController.addListener(_onBookingControllerChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -42,9 +51,9 @@ class _BookingLocationScreenState extends State<BookingLocationScreen> {
   @override
   void dispose() {
     _controller.removeListener(_onControllerChanged);
-    _controller.dispose();
-
     _bookingController.removeListener(_onBookingControllerChanged);
+
+    _controller.dispose();
     _bookingController.dispose();
 
     _addressController.dispose();
@@ -65,7 +74,15 @@ class _BookingLocationScreenState extends State<BookingLocationScreen> {
     }
   }
 
+  // ==========================================================================
+  // LOCATION
+  // ==========================================================================
+
   Future<void> _detectLocation() async {
+    if (_bookingController.isCreating) {
+      return;
+    }
+
     final success = await _controller.detectCurrentLocation();
 
     if (!mounted || success) {
@@ -77,12 +94,16 @@ class _BookingLocationScreenState extends State<BookingLocationScreen> {
     );
   }
 
-  Future<void> _confirmLocation() async {
-    FocusScope.of(context).unfocus();
+  // ==========================================================================
+  // CONFIRM
+  // ==========================================================================
 
-    if (_bookingController.isCreating) {
+  Future<void> _confirmLocation() async {
+    if (_controller.isLoading || _bookingController.isCreating) {
       return;
     }
+
+    FocusScope.of(context).unfocus();
 
     final location = _controller.location;
 
@@ -90,6 +111,7 @@ class _BookingLocationScreenState extends State<BookingLocationScreen> {
       _showMessage(
         'We need your current location before searching for workers.',
       );
+
       return;
     }
 
@@ -107,16 +129,19 @@ class _BookingLocationScreenState extends State<BookingLocationScreen> {
       return;
     }
 
-    if (bookingId == null) {
+    if (bookingId == null || bookingId.trim().isEmpty) {
       _showMessage(
-        _bookingController.errorMessage ?? 'Unable to create your booking.',
+        _bookingController.errorMessage ??
+            'Unable to create this booking. Please try again.',
       );
+
       return;
     }
 
-    Navigator.pushReplacementNamed(
+    Navigator.pushNamedAndRemoveUntil(
       context,
       AppRoutes.workerSearch,
+      (route) => route.settings.name == AppRoutes.customer,
       arguments: WorkerSearchArguments(
         bookingId: bookingId,
         draft: updatedDraft,
@@ -132,223 +157,212 @@ class _BookingLocationScreenState extends State<BookingLocationScreen> {
       );
   }
 
+  // ==========================================================================
+  // BUILD
+  // ==========================================================================
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
 
     final location = _controller.location;
-
     final isLoading = _controller.isLoading;
-
-    final isCreatingBooking = _bookingController.isCreating;
-
-    final isBusy = isLoading || isCreatingBooking;
+    final isCreating = _bookingController.isCreating;
+    final isBusy = isLoading || isCreating;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Confirm Location')),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 620),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          'Where do you need the service?',
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
+      backgroundColor: AppColors.customerBackground,
 
-                        const SizedBox(height: 8),
+      body: ServlyBackground(
+        customerStyle: true,
 
-                        Text(
-                          'We use your current location to find nearby verified workers.',
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            height: 1.45,
-                          ),
-                        ),
+        child: SafeArea(
+          child: Column(
+            children: <Widget>[
+              // ==============================================================
+              // TOP BAR
+              // ==============================================================
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                child: Row(
+                  children: <Widget>[
+                    ServlyGlassIconButton(
+                      icon: Icons.arrow_back_ios_new_rounded,
+                      customerStyle: true,
+                      size: 45,
+                      onPressed: () {
+                        if (isCreating) {
+                          return;
+                        }
 
-                        const SizedBox(height: 24),
-
-                        _DetectedLocationCard(
-                          isLoading: isLoading,
-                          detectedAddress: location?.detectedAddress,
-                          onRetry: _detectLocation,
-                        ),
-
-                        const SizedBox(height: 26),
-
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Add location details',
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: colorScheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(30),
-                              ),
-                              child: Text(
-                                'Optional',
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        Text(
-                          'These details help the worker find your exact entrance faster.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            height: 1.4,
-                          ),
-                        ),
-
-                        const SizedBox(height: 18),
-
-                        TextField(
-                          controller: _addressController,
-                          enabled: !isCreatingBooking,
-                          textCapitalization: TextCapitalization.sentences,
-                          maxLines: 2,
-                          decoration: const InputDecoration(
-                            labelText: 'Complete address',
-                            hintText: 'House 24, Street 6, Floor 2',
-                            prefixIcon: Icon(Icons.home_outlined),
-                            alignLabelWithHint: true,
-                          ),
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        TextField(
-                          controller: _landmarkController,
-                          enabled: !isCreatingBooking,
-                          textCapitalization: TextCapitalization.sentences,
-                          textInputAction: TextInputAction.done,
-                          decoration: const InputDecoration(
-                            labelText: 'Landmark',
-                            hintText: 'Near market, mosque or school',
-                            prefixIcon: Icon(Icons.flag_outlined),
-                          ),
-                          onSubmitted: (_) {
-                            if (location != null && !isBusy) {
-                              _confirmLocation();
-                            }
-                          },
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        Container(
-                          padding: const EdgeInsets.all(15),
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.info_outline_rounded,
-                                color: colorScheme.primary,
-                                size: 21,
-                              ),
-
-                              const SizedBox(width: 11),
-
-                              Expanded(
-                                child: Text(
-                                  'You can confirm using GPS only. Complete address and landmark are optional.',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: colorScheme.onSurfaceVariant,
-                                    height: 1.4,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                        Navigator.pop(context);
+                      },
                     ),
+
+                    const SizedBox(width: 14),
+
+                    Expanded(
+                      child: Text(
+                        'Confirm Location',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: AppColors.customerTextPrimary,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.45,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // ==============================================================
+              // CONTENT
+              // ==============================================================
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      // ======================================================
+                      // HEADING
+                      // ======================================================
+                      Text(
+                        'Where do you need the service?',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: AppColors.customerTextPrimary,
+                          fontSize: 24,
+                          height: 1.08,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.65,
+                        ),
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      Text(
+                        'We use your current location to find verified workers near you.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.customerTextSecondary,
+                          fontSize: 13,
+                          height: 1.42,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+
+                      const SizedBox(height: 22),
+
+                      // ======================================================
+                      // DETECTED LOCATION
+                      // ======================================================
+                      _DetectedLocationCard(
+                        isLoading: isLoading,
+                        detectedAddress: location?.detectedAddress,
+                        onRetry: _detectLocation,
+                      ),
+
+                      const SizedBox(height: 27),
+
+                      // ======================================================
+                      // OPTIONAL DETAILS HEADER
+                      // ======================================================
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              'Add location details',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: AppColors.customerTextPrimary,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+
+                          const _OptionalBadge(),
+                        ],
+                      ),
+
+                      const SizedBox(height: 7),
+
+                      Text(
+                        'Help the worker find your exact entrance faster.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.customerTextSecondary,
+                          fontSize: 12,
+                          height: 1.4,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // ======================================================
+                      // COMPLETE ADDRESS
+                      // ======================================================
+                      _GlassLocationField(
+                        controller: _addressController,
+                        icon: Icons.home_outlined,
+                        label: 'Complete address',
+                        hint: 'House 24, Street 6, Floor 2',
+                        maxLines: 2,
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      // ======================================================
+                      // LANDMARK
+                      // ======================================================
+                      _GlassLocationField(
+                        controller: _landmarkController,
+                        icon: Icons.flag_outlined,
+                        label: 'Landmark',
+                        hint: 'Near market, mosque or school',
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) {
+                          if (location != null && !isBusy) {
+                            _confirmLocation();
+                          }
+                        },
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // ======================================================
+                      // INFO CARD
+                      // ======================================================
+                      const _LocationInformationCard(),
+                    ],
                   ),
                 ),
               ),
-            ),
 
-            Container(
-              padding: EdgeInsets.fromLTRB(
-                22,
-                14,
-                22,
-                16 + MediaQuery.paddingOf(context).bottom,
+              // ==============================================================
+              // BOTTOM BUTTON
+              // ==============================================================
+              _ConfirmLocationButton(
+                enabled: location != null && !isBusy,
+                isLoading: isBusy,
+                loadingLabel: isCreating
+                    ? 'Creating Booking...'
+                    : 'Detecting Location...',
+                onPressed: _confirmLocation,
               ),
-              decoration: BoxDecoration(
-                color: colorScheme.surface,
-                border: Border(
-                  top: BorderSide(color: colorScheme.outlineVariant),
-                ),
-              ),
-              child: SafeArea(
-                top: false,
-                child: FilledButton.icon(
-                  onPressed: location == null || isBusy
-                      ? null
-                      : _confirmLocation,
-
-                  icon: isCreatingBooking
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2.4),
-                        )
-                      : const Icon(Icons.check_circle_outline_rounded),
-
-                  label: Text(
-                    isCreatingBooking
-                        ? 'Creating Booking...'
-                        : isLoading
-                        ? 'Detecting Location...'
-                        : 'Confirm Location',
-                  ),
-
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(58),
-                  ),
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
+
+// ============================================================================
+// DETECTED LOCATION CARD
+// ============================================================================
 
 class _DetectedLocationCard extends StatelessWidget {
   const _DetectedLocationCard({
@@ -365,61 +379,67 @@ class _DetectedLocationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final colorScheme = theme.colorScheme;
+    final bool hasLocation =
+        detectedAddress != null && detectedAddress!.trim().isNotEmpty;
 
-    final hasLocation = detectedAddress != null && detectedAddress!.isNotEmpty;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: hasLocation
-            ? colorScheme.primaryContainer.withValues(alpha: 0.40)
-            : colorScheme.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: hasLocation
-              ? colorScheme.primary.withValues(alpha: 0.28)
-              : colorScheme.outlineVariant,
-        ),
-      ),
+    return ServlyGlassSurface(
+      level: hasLocation
+          ? ServlyGlassLevel.customerLiquid
+          : ServlyGlassLevel.customerCard,
+      radius: 25,
+      blur: 24,
+      padding: const EdgeInsets.fromLTRB(15, 15, 13, 15),
       child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: hasLocation
-                  ? colorScheme.primary
-                  : colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(16),
+        children: <Widget>[
+          // ==================================================================
+          // LOCATION ICON
+          // ==================================================================
+          SizedBox(
+            width: 57,
+            height: 57,
+            child: ServlyGlassSurface(
+              level: ServlyGlassLevel.customerLiquid,
+              radius: 999,
+              blur: 14,
+              animateBorder: false,
+              child: Center(
+                child: isLoading
+                    ? const ServlyProcessingPulse(
+                        icon: Icons.my_location_rounded,
+                        color: AppColors.customerPrimary,
+                        size: 30,
+                      )
+                    : Icon(
+                        hasLocation
+                            ? Icons.my_location_rounded
+                            : Icons.location_off_outlined,
+                        size: 25,
+                        color: AppColors.customerPrimary,
+                      ),
+              ),
             ),
-            child: isLoading
-                ? const Padding(
-                    padding: EdgeInsets.all(15),
-                    child: CircularProgressIndicator(strokeWidth: 2.5),
-                  )
-                : Icon(
-                    hasLocation
-                        ? Icons.my_location_rounded
-                        : Icons.location_off_outlined,
-                    color: hasLocation
-                        ? colorScheme.onPrimary
-                        : colorScheme.onSurfaceVariant,
-                  ),
           ),
 
-          const SizedBox(width: 15),
+          const SizedBox(width: 14),
 
+          // ==================================================================
+          // ADDRESS
+          // ==================================================================
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+              children: <Widget>[
                 Text(
-                  hasLocation
+                  isLoading
+                      ? 'Detecting your location'
+                      : hasLocation
                       ? 'Current location detected'
                       : 'Location unavailable',
                   style: theme.textTheme.titleMedium?.copyWith(
+                    color: AppColors.customerTextPrimary,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
                   ),
                 ),
 
@@ -427,25 +447,325 @@ class _DetectedLocationCard extends StatelessWidget {
 
                 Text(
                   isLoading
-                      ? 'Getting your current location...'
+                      ? 'Getting your current GPS position...'
                       : detectedAddress ??
-                            'Retry after enabling location services.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                    height: 1.35,
+                            'Enable location services and try again.',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.customerTextSecondary,
+                    fontSize: 11.5,
+                    height: 1.38,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
             ),
           ),
 
-          if (!isLoading)
-            IconButton(
-              tooltip: 'Detect location again',
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
+          // ==================================================================
+          // REFRESH
+          // ==================================================================
+          if (!isLoading) ...<Widget>[
+            const SizedBox(width: 8),
+
+            SizedBox(
+              width: 38,
+              height: 38,
+              child: ServlyGlassSurface(
+                level: ServlyGlassLevel.customerCard,
+                radius: 999,
+                blur: 12,
+                animateBorder: false,
+                onTap: onRetry,
+                child: const Center(
+                  child: Icon(
+                    Icons.refresh_rounded,
+                    size: 19,
+                    color: AppColors.customerPrimary,
+                  ),
+                ),
+              ),
             ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// GLASS LOCATION INPUT
+// ============================================================================
+
+class _GlassLocationField extends StatelessWidget {
+  const _GlassLocationField({
+    required this.controller,
+    required this.icon,
+    required this.label,
+    required this.hint,
+    this.maxLines = 1,
+    this.textInputAction,
+    this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final IconData icon;
+  final String label;
+  final String hint;
+  final int maxLines;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return ServlyGlassSurface(
+      level: ServlyGlassLevel.customerCard,
+      radius: 21,
+      blur: 18,
+      animateBorder: false,
+      padding: const EdgeInsets.fromLTRB(13, 9, 13, 9),
+      child: Row(
+        crossAxisAlignment: maxLines > 1
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
+        children: <Widget>[
+          Padding(
+            padding: EdgeInsets.only(top: maxLines > 1 ? 8 : 0),
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.customerPrimary.withValues(alpha: 0.08),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.62)),
+              ),
+              child: Icon(icon, size: 19, color: AppColors.customerPrimary),
+            ),
+          ),
+
+          const SizedBox(width: 11),
+
+          Expanded(
+            child: TextField(
+              controller: controller,
+              maxLines: maxLines,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: textInputAction,
+              onSubmitted: onSubmitted,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.customerTextPrimary,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                isDense: true,
+                labelText: label,
+                hintText: hint,
+                alignLabelWithHint: maxLines > 1,
+                contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                labelStyle: TextStyle(
+                  color: AppColors.customerTextSecondary,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+                floatingLabelStyle: const TextStyle(
+                  color: AppColors.customerPrimary,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+                hintStyle: TextStyle(
+                  color: AppColors.customerTextMuted.withValues(alpha: 0.82),
+                  fontSize: 11.5,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// OPTIONAL BADGE
+// ============================================================================
+
+class _OptionalBadge extends StatelessWidget {
+  const _OptionalBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        color: AppColors.customerPrimary.withValues(alpha: 0.07),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.58)),
+      ),
+      child: Text(
+        'Optional',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: AppColors.customerPrimary,
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// INFORMATION
+// ============================================================================
+
+class _LocationInformationCard extends StatelessWidget {
+  const _LocationInformationCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return ServlyGlassSurface(
+      level: ServlyGlassLevel.customerCard,
+      radius: 19,
+      blur: 15,
+      animateBorder: false,
+      padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.customerPrimary.withValues(alpha: 0.08),
+            ),
+            child: const Icon(
+              Icons.info_outline_rounded,
+              size: 18,
+              color: AppColors.customerPrimary,
+            ),
+          ),
+
+          const SizedBox(width: 10),
+
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                'GPS location is enough to continue. Complete address and landmark are optional.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.customerTextSecondary,
+                  fontSize: 11.5,
+                  height: 1.42,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// CONFIRM BUTTON
+// ============================================================================
+
+class _ConfirmLocationButton extends StatelessWidget {
+  const _ConfirmLocationButton({
+    required this.enabled,
+    required this.isLoading,
+    required this.loadingLabel,
+    required this.onPressed,
+  });
+
+  final bool enabled;
+  final bool isLoading;
+  final String loadingLabel;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 9, 20, 15),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[
+            AppColors.customerBackground.withValues(alpha: 0),
+            AppColors.customerBackground.withValues(alpha: 0.94),
+            AppColors.customerBackground,
+          ],
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 200),
+          opacity: enabled ? 1 : 0.48,
+          child: GestureDetector(
+            onTap: enabled ? onPressed : null,
+            child: Container(
+              height: 55,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(19),
+                gradient: enabled
+                    ? AppGradients.customerButton
+                    : LinearGradient(
+                        colors: <Color>[
+                          AppColors.customerTextMuted.withValues(alpha: 0.32),
+                          AppColors.customerTextMuted.withValues(alpha: 0.20),
+                        ],
+                      ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.72)),
+                boxShadow: enabled ? AppShadows.customerGlow : null,
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: <Widget>[
+                  if (isLoading)
+                    ServlyProcessingLabel(
+                      label: loadingLabel,
+                      icon: Icons.my_location_rounded,
+                      color: Colors.white,
+                    )
+                  else
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Text(
+                          'Confirm Location',
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+
+                        const SizedBox(width: 7),
+
+                        const Icon(
+                          Icons.check_circle_outline_rounded,
+                          color: Colors.white,
+                          size: 19,
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

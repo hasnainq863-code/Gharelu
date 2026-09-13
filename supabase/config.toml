@@ -265,7 +265,10 @@ template = "Your code is {{ .Code }}"
 max_frequency = "5s"
 
 [auth.sms.test_otp]
-923154796657 = "479667"
+923154796657 = "123123"
+923232048572 = "111222"
+923163401663 = "111111"
+923153555732 = "222222"
 
 
 
@@ -435,6 +438,11 @@ entrypoint = "./functions/firebase-auth-bridge/index.ts"
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/firebase-auth-bridge/*.html" ]
 
+[functions.admin-management]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/admin-management/index.ts"
+
 [functions.expire-bookings]
 enabled = true
 verify_jwt = false
@@ -455,7 +463,25 @@ enabled = true
 verify_jwt = true
 entrypoint = "./functions/sync-tracking-session/index.ts"
 
+[functions.sync-worker-discovery-authorization]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/sync-worker-discovery-authorization/index.ts"
+
+[functions.instant-worker-matching]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/instant-worker-matching/index.ts"
+
+[functions.journey-route]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/journey-route/index.ts"
+
 [functions.reconcile-tracking-sessions]
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/reconcile-tracking-sessions/index.ts"
+
+[functions.maintain-instant-matches]
+verify_jwt = false

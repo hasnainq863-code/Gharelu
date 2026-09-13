@@ -12,6 +12,14 @@ class SupabasePhoneAuthService {
 
   Session? get currentSession => _client.auth.currentSession;
 
+  /// Recovery marker for the current Servly phone-registration flow.
+  ///
+  /// User metadata is not authorization data. This exact marker is used only
+  /// to decide whether an interrupted, unprivileged profile finalization may
+  /// resume; worker/admin authorization remains entirely server-controlled.
+  bool get hasExplicitCompletedRegistration =>
+      currentUser?.userMetadata?['servlyRegistrationComplete'] == true;
+
   // ============================================================
   // CHECK ACCOUNT
   // ============================================================

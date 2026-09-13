@@ -1,57 +1,31 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
+import '../../core/design_system/design_system.dart';
+import '../widgets/surfaces/servly_glass_surface.dart';
 
 class GlassCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final double radius;
+  final ServlyGlassLevel level;
+  final VoidCallback? onTap;
 
   const GlassCard({
     super.key,
     required this.child,
     this.padding,
-    this.radius = 30,
+    this.radius = AppRadius.xl,
+    this.level = ServlyGlassLevel.card,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Colors.white.withValues(alpha: .22),
-
-                Colors.white.withValues(alpha: .10),
-              ],
-            ),
-
-            border: Border.all(color: Colors.white.withValues(alpha: .35)),
-
-            boxShadow: [
-              BoxShadow(
-                color: Colors.blue.withValues(alpha: .08),
-                blurRadius: 35,
-                offset: const Offset(0, 20),
-              ),
-            ],
-          ),
-
-          padding: padding ?? const EdgeInsets.all(28),
-
-          child: child,
-        ),
-      ),
+    return ServlyGlassSurface(
+      level: level,
+      radius: radius,
+      padding: padding ?? const EdgeInsets.all(AppSpacing.mdLg),
+      onTap: onTap,
+      child: child,
     );
   }
 }

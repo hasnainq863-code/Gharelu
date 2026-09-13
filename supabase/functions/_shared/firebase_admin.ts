@@ -150,6 +150,79 @@ export class FirestoreAdminClient {
     }
   }
 
+  async beginTransaction(): Promise<string> {
+    const response = await this.request(
+      `https://firestore.googleapis.com/v1/${this.databaseRoot}/documents:beginTransaction`,
+      { method: 'POST', body: '{}' },
+    );
+    if (!response.ok) {
+      throw new Error(`Firestore transaction start failed (${response.status}).`);
+    }
+    const payload = await response.json();
+    if (typeof payload?.transaction !== 'string') {
+      throw new Error('Firestore transaction start returned no transaction.');
+    }
+    return payload.transaction;
+  }
+
+  async batchGet(
+    paths: string[],
+    transaction: string,
+  ): Promise<Map<string, FirestoreDocument | null>> {
+    const response = await this.request(
+      `https://firestore.googleapis.com/v1/${this.databaseRoot}/documents:batchGet`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          documents: paths.map((path) => this.documentName(path)),
+          transaction,
+        }),
+      },
+    );
+    if (!response.ok) {
+      throw new Error(`Firestore transactional read failed (${response.status}).`);
+    }
+    const result = new Map<string, FirestoreDocument | null>();
+    for (const path of paths) result.set(path, null);
+    const text = await response.text();
+    const trimmed = text.trim();
+    let rows: Array<{ found?: FirestoreDocument; missing?: string }> = [];
+    if (trimmed) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        rows = (Array.isArray(parsed) ? parsed : [parsed]) as Array<{
+          found?: FirestoreDocument;
+          missing?: string;
+        }>;
+      } catch {
+        rows = trimmed
+          .split(/\r?\n/)
+          .filter(Boolean)
+          .map((line) => JSON.parse(line));
+      }
+    }
+    for (const row of rows) {
+      const name = row?.found?.name ?? row?.missing;
+      if (typeof name !== 'string') continue;
+      const path = name.split('/documents/')[1];
+      if (path && result.has(path)) result.set(path, row.found ?? null);
+    }
+    return result;
+  }
+
+  async commitTransaction(
+    transaction: string,
+    writes: Record<string, unknown>[],
+  ): Promise<void> {
+    const response = await this.request(
+      `https://firestore.googleapis.com/v1/${this.databaseRoot}/documents:commit`,
+      { method: 'POST', body: JSON.stringify({ transaction, writes }) },
+    );
+    if (!response.ok) {
+      throw new Error(`Firestore transaction commit failed (${response.status}).`);
+    }
+  }
+
   async deleteDocument(path: string): Promise<void> {
     const response = await this.request(
       `https://firestore.googleapis.com/v1/${this.documentName(path)}`,
@@ -256,12 +329,23 @@ export function documentId(document: FirestoreDocument): string {
 export function verifyCronRequest(request: Request): boolean {
   const expected = Deno.env.get('SERVLY_CRON_SECRET');
   const provided = request.headers.get('x-servly-cron-secret');
-  if (!expected || !provided || expected.length !== provided.length) {
+  if (!expected || !provided) {
     return false;
   }
+
+  const expectedBytes = new TextEncoder().encode(expected);
+  const providedBytes = new TextEncoder().encode(provided);
+  if (
+    expectedBytes.length < 32 ||
+    expectedBytes.length > 512 ||
+    expectedBytes.length !== providedBytes.length
+  ) {
+    return false;
+  }
+
   let difference = 0;
-  for (let index = 0; index < expected.length; index += 1) {
-    difference |= expected.charCodeAt(index) ^ provided.charCodeAt(index);
+  for (let index = 0; index < expectedBytes.length; index += 1) {
+    difference |= expectedBytes[index] ^ providedBytes[index];
   }
   return difference === 0;
 }
@@ -272,6 +356,10 @@ export function jsonResponse(
 ): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Cache-Control': 'no-store',
+      'Content-Type': 'application/json',
+      'X-Content-Type-Options': 'nosniff',
+    },
   });
 }

@@ -66,5 +66,17 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Servly uses your location to set service locations, find nearby workers, and show active booking arrival tracking while you use the app.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>During an accepted worker journey, Servly shares the worker's location with that booking's customer until the worker marks arrival.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Servly uses the camera when you choose to take profile, verification, or service-related photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Servly uses photo library access when you choose existing profile, verification, or service-related photos.</string>
 </dict>
 </plist>

@@ -34,22 +34,48 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<AuthUser?> getCurrentUser() async {
-    final firebaseUser = _authService.currentUser;
+    var firebaseUser = _authService.currentUser;
+    final supabaseSession = _supabasePhoneAuthService.currentSession;
+    final supabaseUser = _supabasePhoneAuthService.currentUser;
 
-    if (firebaseUser == null) {
+    // Firebase, Supabase, and Firestore must resolve to one Servly identity.
+    // A current-flow registration may have committed its password/marker just
+    // before the app closed; in that one case, resume the Firebase bridge.
+    if (firebaseUser == null &&
+        supabaseSession == null &&
+        supabaseUser == null) {
       return null;
     }
 
-    final firestoreUser = await getUserProfile(firebaseUser.uid);
+    if (firebaseUser == null &&
+        supabaseSession != null &&
+        supabaseUser != null &&
+        _supabasePhoneAuthService.hasExplicitCompletedRegistration) {
+      try {
+        firebaseUser = await _firebaseAuthBridge.signInFirebaseFromSupabase();
+      } catch (_) {
+        await _signOutAfterMissingProfile();
 
-    if (firestoreUser != null) {
-      return firestoreUser;
+        throw StateError(
+          'Your Servly session is out of sync. Please sign in again.',
+        );
+      }
     }
 
-    await _signOutAfterMissingProfile();
+    if (firebaseUser == null ||
+        supabaseSession == null ||
+        supabaseUser == null ||
+        firebaseUser.uid != supabaseUser.id) {
+      await _signOutAfterMissingProfile();
 
-    throw StateError(
-      'This account needs a Servly identity migration before it can sign in.',
+      throw StateError(
+        'Your Servly session is out of sync. Please sign in again.',
+      );
+    }
+
+    return _loadProfileOrFinalizeExplicitRegistration(
+      firebaseUser: firebaseUser,
+      supabasePhoneNumber: supabaseUser.phone,
     );
   }
 
@@ -146,38 +172,18 @@ class AuthRepositoryImpl implements AuthRepository {
       throw StateError('Verified Supabase account was not found.');
     }
 
-    await _supabasePhoneAuthService.setPasswordForCurrentUser(
-      password: password,
-      markRegistrationComplete: true,
-    );
+    final completedSupabaseUser = await _supabasePhoneAuthService
+        .setPasswordForCurrentUser(
+          password: password,
+          markRegistrationComplete: true,
+        );
 
     final firebaseUser = await _firebaseAuthBridge.signInFirebaseFromSupabase();
 
-    final existingProfile = await getUserProfile(firebaseUser.uid);
-
-    if (existingProfile != null) {
-      return existingProfile;
-    }
-
-    final phoneNumber = supabaseUser.phone ?? firebaseUser.phoneNumber;
-
-    final newUser = AuthUserModel(
-      uid: firebaseUser.uid,
-      fullName: firebaseUser.displayName,
-      email: firebaseUser.email,
-      phoneNumber: phoneNumber,
-      profilePhotoUrl: firebaseUser.photoURL,
-      isEmailVerified: firebaseUser.emailVerified,
-      isPhoneVerified: phoneNumber != null && phoneNumber.isNotEmpty,
-      isProfileComplete: false,
-      workerProfileComplete: false,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
+    return _loadProfileOrFinalizeExplicitRegistration(
+      firebaseUser: firebaseUser,
+      supabasePhoneNumber: completedSupabaseUser.phone ?? supabaseUser.phone,
     );
-
-    await createUserProfile(newUser);
-
-    return newUser;
   }
 
   // ============================================================
@@ -202,17 +208,10 @@ class AuthRepositoryImpl implements AuthRepository {
 
     final firebaseUser = await _firebaseAuthBridge.signInFirebaseFromSupabase();
 
-    final profile = await getUserProfile(firebaseUser.uid);
-
-    if (profile == null) {
-      await _signOutAfterMissingProfile();
-
-      throw StateError(
-        'This account needs a Servly identity migration before it can sign in.',
-      );
-    }
-
-    return profile;
+    return _loadProfileOrFinalizeExplicitRegistration(
+      firebaseUser: firebaseUser,
+      supabasePhoneNumber: supabaseUser.phone,
+    );
   }
 
   // ============================================================
@@ -237,23 +236,15 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<AuthUser> setRecoveredPassword({required String password}) async {
-    await _supabasePhoneAuthService.setPasswordForCurrentUser(
-      password: password,
-    );
+    final supabaseUser = await _supabasePhoneAuthService
+        .setPasswordForCurrentUser(password: password);
 
     final firebaseUser = await _firebaseAuthBridge.signInFirebaseFromSupabase();
 
-    final profile = await getUserProfile(firebaseUser.uid);
-
-    if (profile == null) {
-      await _signOutAfterMissingProfile();
-
-      throw StateError(
-        'This account needs a Servly identity migration before it can sign in.',
-      );
-    }
-
-    return profile;
+    return _loadProfileOrFinalizeExplicitRegistration(
+      firebaseUser: firebaseUser,
+      supabasePhoneNumber: supabaseUser.phone,
+    );
   }
 
   // ============================================================
@@ -285,8 +276,8 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<void> updateUserRole({required String uid, required String role}) {
-    return _firestoreService.updateUserRole(uid: uid, role: role);
+  Future<void> updateUserMode({required String uid, required String mode}) {
+    return _firestoreService.updateUserMode(uid: uid, mode: mode);
   }
 
   // ============================================================
@@ -297,14 +288,18 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<void> signOut() async {
     Object? firstError;
 
+    // PHASE 1D-C:
+    // FirebaseAuthService executes Servly's beforeSignOut cleanup.
+    // Keep the Supabase session alive until that cleanup has finished so
+    // discovery presence and accepted-job location can be removed under RLS.
     try {
-      await _supabasePhoneAuthService.signOut();
+      await _authService.signOut();
     } catch (error) {
       firstError = error;
     }
 
     try {
-      await _authService.signOut();
+      await _supabasePhoneAuthService.signOut();
     } catch (error) {
       firstError ??= error;
     }
@@ -318,15 +313,18 @@ class AuthRepositoryImpl implements AuthRepository {
   // FIREBASE USER MAPPER
   // ============================================================
 
-  AuthUserModel _mapFirebaseUser(User user) {
+  AuthUserModel _mapFirebaseUser(User user, {String? phoneNumber}) {
+    final effectivePhoneNumber = phoneNumber ?? user.phoneNumber;
+
     return AuthUserModel(
       uid: user.uid,
       fullName: user.displayName,
       email: user.email,
-      phoneNumber: user.phoneNumber,
+      phoneNumber: effectivePhoneNumber,
       profilePhotoUrl: user.photoURL,
       isEmailVerified: user.emailVerified,
-      isPhoneVerified: user.phoneNumber != null,
+      isPhoneVerified:
+          effectivePhoneNumber != null && effectivePhoneNumber.isNotEmpty,
       isProfileComplete: false,
       workerProfileComplete: false,
       createdAt: user.metadata.creationTime ?? DateTime.now(),
@@ -334,15 +332,55 @@ class AuthRepositoryImpl implements AuthRepository {
     );
   }
 
+  Future<AuthUser> _loadProfileOrFinalizeExplicitRegistration({
+    required User firebaseUser,
+    required String? supabasePhoneNumber,
+  }) async {
+    final existingProfile = await getUserProfile(firebaseUser.uid);
+    if (existingProfile != null) {
+      return existingProfile;
+    }
+
+    if (!_supabasePhoneAuthService.hasExplicitCompletedRegistration) {
+      await _signOutAfterMissingProfile();
+
+      throw StateError(
+        'This account needs a Servly identity migration before it can sign in.',
+      );
+    }
+
+    // This creates only an unprivileged, role-less base profile. The Firestore
+    // transaction is idempotent, so a concurrent resume cannot overwrite an
+    // already-finalized profile.
+    final newUser = _mapFirebaseUser(
+      firebaseUser,
+      phoneNumber: supabasePhoneNumber,
+    );
+    await createUserProfile(newUser);
+
+    final finalizedProfile = await getUserProfile(firebaseUser.uid);
+    if (finalizedProfile != null) {
+      return finalizedProfile;
+    }
+
+    await _signOutAfterMissingProfile();
+
+    throw StateError(
+      'Unable to finalize your Servly profile. Please sign in again.',
+    );
+  }
+
   Future<void> _signOutAfterMissingProfile() async {
+    // PHASE 1D-C:
+    // Preserve the same cleanup ordering as normal sign-out.
     try {
-      await _supabasePhoneAuthService.signOut();
+      await _authService.signOut();
     } catch (_) {
-      // Continue so the Firebase session is also cleared.
+      // Continue so the Supabase session is also cleared.
     }
 
     try {
-      await _authService.signOut();
+      await _supabasePhoneAuthService.signOut();
     } catch (_) {
       // The controlled migration error remains the actionable result.
     }

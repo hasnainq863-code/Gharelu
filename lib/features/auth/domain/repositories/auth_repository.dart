@@ -15,7 +15,7 @@ abstract class AuthRepository {
 
   Future<void> updateUserProfile(AuthUser user);
 
-  Future<void> updateUserRole({required String uid, required String role});
+  Future<void> updateUserMode({required String uid, required String mode});
 
   // ============================================================
   // LEGACY FIREBASE PHONE OTP

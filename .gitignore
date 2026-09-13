@@ -65,3 +65,35 @@ supabase/functions/.env
 servly_all_code.txt
 servly_lib_code.txt
 node_modules/
+
+# Local Firebase staging evidence may contain SDK API keys.
+/reports/firebase_staging_android_finalization_*/
+
+
+# ============================================================
+# LOCAL / BACKUP / GENERATED FILES - DO NOT COMMIT
+# ============================================================
+
+.firebase/
+
+backups/
+.financial_records_backups/
+.gloss_removal_backups/
+
+_external/
+
+reports/
+production_activation_reports/
+production_baseline_reports/
+staging_activation_reports/
+
+supabase/local_only/
+
+# Temporary source backups created during development
+*.phase*-backup-*
+*.backup
+*.bak
+
+# OS / editor temporary files
+Thumbs.db
+*.tmp

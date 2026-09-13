@@ -2,23 +2,29 @@ import '../../../core/routes/app_routes.dart';
 import '../domain/entities/auth_user.dart';
 
 String routeForAuthenticatedUser(AuthUser user) {
-  if (user.accountStatus == 'suspended') {
+  if (user.accountStatus != 'active') {
     return AppRoutes.accountRestricted;
   }
 
-  final role = user.role?.trim();
+  if (user.accountStatus == 'active' && user.effectiveAdminRole != null) {
+    return user.mustChangePassword
+        ? AppRoutes.adminChangePassword
+        : AppRoutes.admin;
+  }
 
-  if (role == null || role.isEmpty) {
+  final activeMode = user.effectiveActiveMode;
+
+  if (activeMode == null) {
     return AppRoutes.role;
   }
 
-  if (role == 'customer') {
+  if (activeMode == 'customer') {
     return user.isProfileComplete
         ? AppRoutes.customer
         : AppRoutes.customerProfileSetup;
   }
 
-  if (role == 'worker') {
+  if (activeMode == 'worker') {
     return user.workerProfileComplete
         ? AppRoutes.worker
         : AppRoutes.workerProfileSetup;

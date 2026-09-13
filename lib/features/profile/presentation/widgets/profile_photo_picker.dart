@@ -8,6 +8,7 @@ class ProfilePhotoPicker extends StatelessWidget {
     required this.photo,
     required this.onPickPressed,
     required this.onRemovePressed,
+    this.existingPhotoUrl,
     this.isBusy = false,
     super.key,
   });
@@ -15,12 +16,15 @@ class ProfilePhotoPicker extends StatelessWidget {
   final XFile? photo;
   final VoidCallback onPickPressed;
   final VoidCallback onRemovePressed;
+  final String? existingPhotoUrl;
   final bool isBusy;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final hasPhoto = photo != null;
+    final existingUrl = existingPhotoUrl?.trim() ?? '';
+    final hasLocalPhoto = photo != null;
+    final hasExistingPhoto = existingUrl.isNotEmpty;
 
     return Center(
       child: Stack(
@@ -38,9 +42,17 @@ class ProfilePhotoPicker extends StatelessWidget {
               ),
             ),
             child: ClipOval(
-              child: hasPhoto
+              child: hasLocalPhoto
                   ? Image.file(
                       File(photo!.path),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) {
+                        return _DefaultAvatar(colorScheme: colorScheme);
+                      },
+                    )
+                  : hasExistingPhoto
+                  ? Image.network(
+                      existingUrl,
                       fit: BoxFit.cover,
                       errorBuilder: (_, _, _) {
                         return _DefaultAvatar(colorScheme: colorScheme);
@@ -79,7 +91,7 @@ class ProfilePhotoPicker extends StatelessWidget {
               ),
             ),
           ),
-          if (hasPhoto)
+          if (hasLocalPhoto)
             Positioned(
               left: -2,
               bottom: 2,

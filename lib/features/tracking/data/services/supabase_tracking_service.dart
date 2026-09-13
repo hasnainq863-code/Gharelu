@@ -10,10 +10,18 @@ class SupabaseTrackingService {
 
   final SupabaseClient _client;
 
-  Future<bool> syncTrackingSession({required String bookingId}) async {
+  Future<bool> syncTrackingSession({
+    required String bookingId,
+    String? workerId,
+  }) async {
+    final normalizedWorkerId = workerId?.trim();
     final response = await _client.functions.invoke(
       'sync-tracking-session',
-      body: {'bookingId': bookingId},
+      body: <String, Object?>{
+        'bookingId': bookingId,
+        if (normalizedWorkerId != null && normalizedWorkerId.isNotEmpty)
+          'workerId': normalizedWorkerId,
+      },
     );
     if (response.status < 200 || response.status >= 300) {
       throw const SupabaseTrackingException(
@@ -40,7 +48,9 @@ class SupabaseTrackingService {
             return null;
           }
 
-          return WorkerLocation.fromMap(rows.first);
+          return WorkerLocation.tryFromMap(
+            Map<String, dynamic>.from(rows.first),
+          );
         });
   }
 
@@ -55,7 +65,7 @@ class SupabaseTrackingService {
       return null;
     }
 
-    return WorkerLocation.fromMap(Map<String, dynamic>.from(rows.first));
+    return WorkerLocation.tryFromMap(Map<String, dynamic>.from(rows.first));
   }
 
   Future<void> removeWorkerLocation({required String bookingId}) async {

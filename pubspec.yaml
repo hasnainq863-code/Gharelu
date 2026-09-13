@@ -20,7 +20,6 @@ dependencies:
   cloud_firestore: ^6.7.1
   firebase_storage: ^13.0.0
   firebase_messaging: ^16.0.0
-  firebase_analytics: ^12.0.0
 
   # State Management
   flutter_riverpod: ^3.4.1
@@ -37,6 +36,7 @@ dependencies:
 
   # Maps & Location
   google_maps_flutter: ^2.12.3
+  maplibre_gl: ^0.26.2
   geolocator: ^14.0.3
   geocoding: ^5.0.0
 
@@ -62,6 +62,11 @@ dependencies:
   get_it: ^9.2.1
   supabase_flutter: ^2.16.0
 
+  # Video
+  video_player: ^2.13.0
+  pdf: 3.12.0
+  flutter_file_dialog: 3.0.3
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -69,7 +74,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 
 flutter:
-
+  default-flavor: production
   uses-material-design: true
 
   assets:
@@ -80,3 +85,4 @@ flutter:
     - assets/images/workers/
     - assets/icons/
     - assets/animations/
+    - assets/videos/
