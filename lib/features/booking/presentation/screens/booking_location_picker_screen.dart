@@ -36,7 +36,6 @@ class _BookingLocationPickerScreenState
   bool _isCameraMoving = false;
   bool _styleLoaded = false;
   bool _programmaticCamera = false;
-  bool _resolveAfterIdle = false;
 
   LatLng? _pendingCameraTarget;
 
@@ -97,7 +96,6 @@ class _BookingLocationPickerScreenState
     }
 
     _resolveVersion += 1;
-    _resolveAfterIdle = true;
 
     if (!_isCameraMoving || _selectedLocation != null) {
       setState(() {
@@ -120,9 +118,38 @@ class _BookingLocationPickerScreenState
       return;
     }
 
-    if (_resolveAfterIdle) {
-      _resolveAfterIdle = false;
-      _resolveCameraTarget();
+    // The native MapLibre camera is authoritative. Do not depend solely on
+    // cached onCameraMove state: a stale cached location would make the fixed
+    // pin visually move while the previously detected GPS address survives.
+    _resolveNativeCameraTarget();
+  }
+
+  Future<void> _resolveNativeCameraTarget() async {
+    final controller = _mapController;
+
+    if (controller == null) {
+      return;
+    }
+
+    try {
+      final cameraPosition = await controller.queryCameraPosition();
+
+      if (!mounted || cameraPosition == null) {
+        return;
+      }
+
+      _cameraTarget = cameraPosition.target;
+
+      await _resolveCameraTarget();
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+
+      // Keep the cached target as a fallback. On Android the native query is
+      // expected to be available, but manual location selection should remain
+      // usable even if a platform camera query fails.
+      await _resolveCameraTarget();
     }
   }
 
@@ -217,7 +244,6 @@ class _BookingLocationPickerScreenState
       final target = LatLng(result.latitude, result.longitude);
 
       _resolveVersion += 1;
-      _resolveAfterIdle = false;
 
       setState(() {
         _cameraTarget = target;
@@ -244,19 +270,76 @@ class _BookingLocationPickerScreenState
     }
   }
 
-  void _confirmLocation() {
+  Future<void> _confirmLocation() async {
     if (_isCameraMoving || _isResolving || _isGettingCurrent) {
       return;
     }
 
-    final selected = _selectedLocation;
+    final controller = _mapController;
 
-    if (selected == null) {
-      _resolveCameraTarget();
+    if (controller == null) {
+      _showMessage(
+        'The map is still loading. Please wait a moment and try again.',
+      );
       return;
     }
 
-    Navigator.pop(context, selected);
+    final version = ++_resolveVersion;
+
+    setState(() {
+      _isResolving = true;
+      _selectedLocation = null;
+    });
+
+    try {
+      final cameraPosition = await controller.queryCameraPosition();
+
+      if (!mounted || version != _resolveVersion) {
+        return;
+      }
+
+      final target = cameraPosition?.target ?? _cameraTarget;
+
+      _cameraTarget = target;
+
+      final selected = await _locationService.getLocationFromCoordinates(
+        latitude: target.latitude,
+        longitude: target.longitude,
+      );
+
+      if (!mounted || version != _resolveVersion) {
+        return;
+      }
+
+      setState(() {
+        _selectedLocation = selected;
+        _isResolving = false;
+      });
+
+      Navigator.pop(context, selected);
+    } on BookingLocationException catch (error) {
+      if (!mounted || version != _resolveVersion) {
+        return;
+      }
+
+      setState(() {
+        _isResolving = false;
+      });
+
+      _showMessage(error.message);
+    } catch (_) {
+      if (!mounted || version != _resolveVersion) {
+        return;
+      }
+
+      setState(() {
+        _isResolving = false;
+      });
+
+      _showMessage(
+        'Unable to confirm this map point. Please move the map and try again.',
+      );
+    }
   }
 
   void _showMessage(String message) {
@@ -311,6 +394,7 @@ class _BookingLocationPickerScreenState
               onStyleLoadedCallback: _onStyleLoaded,
               onCameraMove: _onCameraMove,
               onCameraIdle: _onCameraIdle,
+              trackCameraPosition: true,
               myLocationEnabled: false,
               compassEnabled: true,
             ),

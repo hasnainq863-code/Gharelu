@@ -218,10 +218,15 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
       return;
     }
 
-    _showMessage(
-      _locationController.errorMessage ??
-          'Unable to detect your current location.',
-    );
+    // A GPS request can legitimately be superseded when the customer confirms
+    // a point on the map. In that case there is no GPS error to show and the
+    // manually selected location must remain authoritative.
+    final errorMessage = _locationController.errorMessage;
+    if (errorMessage == null || errorMessage.trim().isEmpty) {
+      return;
+    }
+
+    _showMessage(errorMessage);
   }
 
   Future<void> _chooseLocationOnMap() async {
@@ -947,7 +952,9 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                                       )
                                     : Icon(
                                         location != null
-                                            ? Icons.my_location_rounded
+                                            ? (_locationSelectedOnMap
+                                                  ? Icons.pin_drop_rounded
+                                                  : Icons.my_location_rounded)
                                             : Icons.location_off_outlined,
                                         size: 20,
                                         color: AppColors.customerPrimary,
@@ -966,7 +973,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                                         ? 'Detecting your location'
                                         : location != null
                                         ? (_locationSelectedOnMap
-                                              ? 'Location selected on map'
+                                              ? 'Selected location'
                                               : 'Current location detected')
                                         : 'Location unavailable',
                                     style: theme.textTheme.labelLarge?.copyWith(

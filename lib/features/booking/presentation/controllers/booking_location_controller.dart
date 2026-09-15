@@ -9,6 +9,9 @@ class BookingLocationController extends ChangeNotifier {
   final BookingLocationService _locationService;
 
   bool _isLoading = false;
+  bool _disposed = false;
+  int _locationRequestVersion = 0;
+
   String? _errorMessage;
   BookingLocationResult? _location;
 
@@ -19,33 +22,62 @@ class BookingLocationController extends ChangeNotifier {
   bool get hasLocation => _location != null;
 
   Future<bool> detectCurrentLocation() async {
-    if (_isLoading) {
+    if (_disposed || _isLoading) {
       return false;
     }
 
+    final requestVersion = ++_locationRequestVersion;
+
     _isLoading = true;
     _errorMessage = null;
-    notifyListeners();
+    _notifyIfActive();
 
     try {
-      _location = await _locationService.getCurrentLocation();
+      final location = await _locationService.getCurrentLocation();
+
+      if (!_isCurrentRequest(requestVersion)) {
+        return false;
+      }
+
+      _location = location;
       return true;
     } on BookingLocationException catch (error) {
+      if (!_isCurrentRequest(requestVersion)) {
+        return false;
+      }
+
       _errorMessage = error.message;
       return false;
     } catch (_) {
+      if (!_isCurrentRequest(requestVersion)) {
+        return false;
+      }
+
       _errorMessage = 'Unable to detect your location. Please try again.';
       return false;
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (_isCurrentRequest(requestVersion)) {
+        _isLoading = false;
+        _notifyIfActive();
+      }
     }
   }
 
   void useSelectedLocation(BookingLocationResult location) {
+    if (_disposed) {
+      return;
+    }
+
+    // A manual map confirmation is authoritative. Invalidate any older
+    // automatic GPS request so it cannot finish later and overwrite the
+    // location that the customer explicitly selected.
+    _locationRequestVersion += 1;
+
+    _isLoading = false;
     _location = location;
     _errorMessage = null;
-    notifyListeners();
+
+    _notifyIfActive();
   }
 
   Future<void> openLocationSettings() {
@@ -57,11 +89,35 @@ class BookingLocationController extends ChangeNotifier {
   }
 
   void clearError() {
-    if (_errorMessage == null) {
+    if (_disposed || _errorMessage == null) {
       return;
     }
 
     _errorMessage = null;
-    notifyListeners();
+    _notifyIfActive();
+  }
+
+  bool _isCurrentRequest(int requestVersion) {
+    return !_disposed && requestVersion == _locationRequestVersion;
+  }
+
+  void _notifyIfActive() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_disposed) {
+      return;
+    }
+
+    _disposed = true;
+
+    // Any asynchronous GPS request still running becomes stale immediately.
+    _locationRequestVersion += 1;
+
+    super.dispose();
   }
 }
