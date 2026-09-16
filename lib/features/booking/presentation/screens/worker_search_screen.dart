@@ -777,26 +777,175 @@ class _WorkerSearchScreenState extends State<WorkerSearchScreen> {
 
     final confirmed = await showDialog<bool>(
       context: context,
+      barrierColor: AppColors.customerPrimaryDeep.withValues(alpha: 0.18),
       builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Cancel service request?'),
-          content: const Text(
-            'This will stop the worker search and cancel this booking request.',
+        final theme = Theme.of(dialogContext);
+
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+          child: ServlyGlassSurface(
+            level: ServlyGlassLevel.customerLiquid,
+            radius: 30,
+            blur: 30,
+            animateBorder: false,
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: ServlyGlassSurface(
+                        level: ServlyGlassLevel.customerCard,
+                        radius: 17,
+                        blur: 16,
+                        animateBorder: false,
+                        padding: EdgeInsets.zero,
+                        child: Center(
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: AppColors.error.withValues(alpha: 0.10),
+                              border: Border.all(
+                                color: AppColors.error.withValues(alpha: 0.18),
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 19,
+                              color: AppColors.error,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'Cancel service request?',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: AppColors.customerTextPrimary,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.25,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            'This will stop the worker search and cancel this booking request.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppColors.customerTextSecondary,
+                              fontSize: 11.5,
+                              height: 1.45,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Semantics(
+                  button: true,
+                  label: 'Keep Request',
+                  child: SizedBox(
+                    height: 48,
+                    child: ServlyGlassSurface(
+                      level: ServlyGlassLevel.customerCard,
+                      radius: 17,
+                      blur: 17,
+                      animateBorder: false,
+                      padding: EdgeInsets.zero,
+                      onTap: () {
+                        Navigator.pop(dialogContext, false);
+                      },
+                      child: const Center(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              Icons.shield_outlined,
+                              size: 18,
+                              color: AppColors.customerPrimary,
+                            ),
+                            SizedBox(width: 7),
+                            Text(
+                              'Keep Request',
+                              style: TextStyle(
+                                color: AppColors.customerPrimary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Semantics(
+                  button: true,
+                  label: 'Cancel Request',
+                  child: SizedBox(
+                    height: 50,
+                    child: ServlyGlassSurface(
+                      level: ServlyGlassLevel.customerLiquid,
+                      radius: 17,
+                      blur: 20,
+                      animateBorder: false,
+                      padding: EdgeInsets.zero,
+                      onTap: () {
+                        Navigator.pop(dialogContext, true);
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(17),
+                          color: AppColors.error.withValues(alpha: 0.08),
+                          border: Border.all(
+                            color: AppColors.error.withValues(alpha: 0.16),
+                          ),
+                        ),
+                        child: const Center(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: AppColors.error,
+                              ),
+                              SizedBox(width: 7),
+                              Text(
+                                'Cancel Request',
+                                style: TextStyle(
+                                  color: AppColors.error,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
-              child: const Text('Keep Request'),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
-              child: const Text('Cancel Request'),
-            ),
-          ],
         );
       },
     );

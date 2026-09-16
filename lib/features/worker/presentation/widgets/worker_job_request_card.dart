@@ -54,15 +54,12 @@ class WorkerJobRequestCard extends StatelessWidget {
           // ==================================================================
           // TOP ROW
           // ==================================================================
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              _BookingTypeBadge(isInstant: isInstant, accentColor: accentColor),
-
-              const Spacer(),
-
-              const _LocationPrivacyBadge(),
-            ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _BookingTypeBadge(
+              isInstant: isInstant,
+              accentColor: accentColor,
+            ),
           ),
 
           const SizedBox(height: 14),
@@ -152,6 +149,21 @@ class WorkerJobRequestCard extends StatelessWidget {
           const SizedBox(height: 14),
 
           // ==================================================================
+          // PRIMARY OFFER - OPTION 3
+          // ==================================================================
+          if (request.hasTradePricing) ...<Widget>[
+            _TradeOfferHero(
+              label: request.isInspectionFirst
+                  ? 'CUSTOMER INSPECTION OFFER'
+                  : 'CUSTOMER STARTING OFFER',
+              amount: TradePriceFormatter.amount(request.customerTradeOffer!),
+              accentColor: accentColor,
+            ),
+
+            const SizedBox(height: 10),
+          ],
+
+          // ==================================================================
           // LOCATION
           // ==================================================================
           _InformationPanel(
@@ -223,18 +235,6 @@ class WorkerJobRequestCard extends StatelessWidget {
               icon: Icons.payments_outlined,
               title: 'Customer Driver offer',
               value: DriverPriceFormatter.amount(request.customerDriverOffer!),
-              accentColor: accentColor,
-            ),
-          ],
-
-          if (request.hasTradePricing) ...<Widget>[
-            const SizedBox(height: 9),
-            _InformationPanel(
-              icon: Icons.handshake_outlined,
-              title: request.isInspectionFirst
-                  ? 'Customer inspection offer'
-                  : 'Customer starting offer',
-              value: TradePriceFormatter.amount(request.customerTradeOffer!),
               accentColor: accentColor,
             ),
           ],
@@ -467,39 +467,102 @@ class _BookingTypeBadge extends StatelessWidget {
 }
 
 // ============================================================================
-// DISTANCE
+// PRIMARY OFFER HERO - OPTION 3
 // ============================================================================
 
-class _LocationPrivacyBadge extends StatelessWidget {
-  const _LocationPrivacyBadge();
+class _TradeOfferHero extends StatelessWidget {
+  const _TradeOfferHero({
+    required this.label,
+    required this.amount,
+    required this.accentColor,
+  });
+
+  final String label;
+  final String amount;
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return ServlyGlassSurface(
-      level: ServlyGlassLevel.customerCard,
-      radius: 999,
-      blur: 11,
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          const Icon(
-            Icons.lock_outline_rounded,
-            size: 13,
-            color: AppColors.customerPrimary,
+      level: ServlyGlassLevel.customerLiquid,
+      radius: 19,
+      blur: 18,
+      animateBorder: false,
+      padding: EdgeInsets.zero,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(15, 13, 13, 13),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(19),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[
+              Colors.white.withValues(alpha: 0.46),
+              accentColor.withValues(alpha: 0.09),
+              AppColors.customerCyan.withValues(alpha: 0.08),
+            ],
           ),
+        ),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    label,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: AppColors.customerTextSecondary,
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
 
-          const SizedBox(width: 5),
+                  const SizedBox(height: 4),
 
-          Text(
-            'Location protected',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: AppColors.customerTextPrimary,
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
+                  Text(
+                    amount,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      color: AppColors.customerTextPrimary,
+                      fontSize: 28,
+                      height: 1,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.8,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+
+            const SizedBox(width: 12),
+
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: <Color>[
+                    accentColor.withValues(alpha: 0.15),
+                    AppColors.customerCyan.withValues(alpha: 0.05),
+                  ],
+                ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.62)),
+              ),
+              child: Icon(
+                Icons.payments_outlined,
+                size: 25,
+                color: accentColor,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

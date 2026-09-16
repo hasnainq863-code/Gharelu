@@ -1,3 +1,4 @@
+import '../../../../shared/domain/regular_requirement_policy.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../shared/widgets/loading/servly_loading.dart';
@@ -29,9 +30,16 @@ class _RegularDriverScreenState extends State<RegularDriverScreen> {
   final TextEditingController _budgetController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
 
-  DriverHireDuration _duration = DriverHireDuration.oneWeek;
-  DriverHireArrangement _arrangement = DriverHireArrangement.partTime;
-  final Set<int> _workingDays = <int>{1, 2, 3, 4, 5, 6};
+  final _selection = RegularRequirementSelection();
+  DriverHireDuration get _duration =>
+      DriverHireDurationDetails.tryParse(_selection.duration)!;
+  set _duration(DriverHireDuration value) =>
+      _selection.changeDuration(value.name);
+  DriverHireArrangement get _arrangement =>
+      DriverHireArrangementDetails.tryParse(_selection.arrangement)!;
+  set _arrangement(DriverHireArrangement value) =>
+      _selection.changeArrangement(value.name);
+  List<int> get _workingDays => _selection.days;
   final Set<String> _preferredCapabilities = <String>{'local'};
   DateTime _startDate = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _dutyStart = const TimeOfDay(hour: 8, minute: 0);
@@ -71,6 +79,10 @@ class _RegularDriverScreenState extends State<RegularDriverScreen> {
   );
 
   int _minutes(TimeOfDay value) => value.hour * 60 + value.minute;
+
+  String get _workingDaysHint => _selection.requiredDays == null
+      ? 'Choose your working days.'
+      : 'Choose exactly ${_selection.requiredDays} working days (${_workingDays.length} selected).';
 
   void _syncMinimumBudget({bool force = false}) {
     final current = int.tryParse(_budgetController.text.trim());
@@ -144,8 +156,8 @@ class _RegularDriverScreenState extends State<RegularDriverScreen> {
       return;
     }
     final budget = int.tryParse(_budgetController.text.trim());
-    if (_workingDays.isEmpty) {
-      _message('Choose at least one working day.');
+    if (!_selection.hasExactDays) {
+      _message(_workingDaysHint);
       return;
     }
     if (!DriverHireRules.isValidDutyWindow(
@@ -761,7 +773,7 @@ class _RegularDriverScreenState extends State<RegularDriverScreen> {
                 onChanged: (value) {
                   setState(() {
                     _duration = value;
-                    _syncMinimumBudget();
+                    _syncMinimumBudget(force: true);
                   });
                 },
               ),
@@ -783,7 +795,7 @@ class _RegularDriverScreenState extends State<RegularDriverScreen> {
                         onTap: () {
                           setState(() {
                             _arrangement = value;
-                            _syncMinimumBudget();
+                            _syncMinimumBudget(force: true);
                           });
                         },
                       ),
@@ -793,6 +805,7 @@ class _RegularDriverScreenState extends State<RegularDriverScreen> {
               ),
               const SizedBox(height: 16),
               const _FieldTitle('Working days'),
+              Text(_workingDaysHint),
               Wrap(
                 spacing: 7,
                 runSpacing: 7,
@@ -803,10 +816,13 @@ class _RegularDriverScreenState extends State<RegularDriverScreen> {
                     compact: true,
                     onTap: () {
                       setState(() {
-                        _workingDays.contains(day)
-                            ? _workingDays.remove(day)
-                            : _workingDays.add(day);
-                        _syncMinimumBudget();
+                        if (!_selection.toggleDay(day)) {
+                          _message('Deselect a day first. $_workingDaysHint');
+                        }
+                        // Weekday names do not change the approved short-hire floor.
+                        if (_selection.requiredDays == null) {
+                          _syncMinimumBudget();
+                        }
                       });
                     },
                   );
@@ -929,6 +945,7 @@ class _RegularDriverScreenState extends State<RegularDriverScreen> {
                 label: _submitting ? 'Posting...' : 'Post Requirement',
                 icon: Icons.send_rounded,
                 loading: _submitting,
+                enabled: !_submitting && _selection.hasExactDays,
                 onPressed: _postRequest,
               ),
             ],

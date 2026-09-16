@@ -1,3 +1,4 @@
+import '../../../../shared/domain/regular_requirement_policy.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../shared/widgets/loading/servly_loading.dart';
@@ -29,16 +30,16 @@ class _RegularCookScreenState extends State<RegularCookScreen> {
   final TextEditingController _budgetController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
 
-  CookHireDuration _duration = CookHireDuration.oneWeek;
-  CookHireArrangement _arrangement = CookHireArrangement.partTime;
-  final Set<int> _workingDays = <int>{
-    DateTime.monday,
-    DateTime.tuesday,
-    DateTime.wednesday,
-    DateTime.thursday,
-    DateTime.friday,
-    DateTime.saturday,
-  };
+  final _selection = RegularRequirementSelection();
+  CookHireDuration get _duration =>
+      CookHireDurationDetails.tryParse(_selection.duration)!;
+  set _duration(CookHireDuration value) =>
+      _selection.changeDuration(value.name);
+  CookHireArrangement get _arrangement =>
+      CookHireArrangementDetails.tryParse(_selection.arrangement)!;
+  set _arrangement(CookHireArrangement value) =>
+      _selection.changeArrangement(value.name);
+  List<int> get _workingDays => _selection.days;
   final Set<String> _preferredSkills = <String>{};
   DateTime _startDate = DateTime.now().add(const Duration(days: 1));
   int _peopleCount = 1;
@@ -70,8 +71,13 @@ class _RegularCookScreenState extends State<RegularCookScreen> {
 
   int get _minimumBudget => CookHireRules.minimumBudget(
     duration: _duration,
+    arrangement: _arrangement,
     workingDays: _workingDays,
   );
+
+  String get _workingDaysHint => _selection.requiredDays == null
+      ? 'Choose your working days.'
+      : 'Choose exactly ${_selection.requiredDays} working days (${_workingDays.length} selected).';
 
   void _syncMinimumBudget({bool force = false}) {
     final current = int.tryParse(_budgetController.text.trim());
@@ -100,12 +106,13 @@ class _RegularCookScreenState extends State<RegularCookScreen> {
       return;
     }
     final budget = int.tryParse(_budgetController.text.trim());
-    if (_workingDays.isEmpty) {
-      _message('Choose at least one working day.');
+    if (!_selection.hasExactDays) {
+      _message(_workingDaysHint);
       return;
     }
     if (!CookHireRules.isValidCustomerBudget(
       duration: _duration,
+      arrangement: _arrangement,
       workingDays: _workingDays,
       amount: budget,
     )) {
@@ -811,7 +818,7 @@ class _RegularCookScreenState extends State<RegularCookScreen> {
                 onChanged: (value) {
                   setState(() {
                     _duration = value;
-                    _syncMinimumBudget();
+                    _syncMinimumBudget(force: true);
                   });
                 },
               ),
@@ -825,9 +832,10 @@ class _RegularCookScreenState extends State<RegularCookScreen> {
                       label: 'Part-Time',
                       icon: Icons.schedule_rounded,
                       selected: _arrangement == CookHireArrangement.partTime,
-                      onTap: () => setState(
-                        () => _arrangement = CookHireArrangement.partTime,
-                      ),
+                      onTap: () => setState(() {
+                        _arrangement = CookHireArrangement.partTime;
+                        _syncMinimumBudget(force: true);
+                      }),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -836,15 +844,17 @@ class _RegularCookScreenState extends State<RegularCookScreen> {
                       label: 'Full-Time',
                       icon: Icons.work_outline_rounded,
                       selected: _arrangement == CookHireArrangement.fullTime,
-                      onTap: () => setState(
-                        () => _arrangement = CookHireArrangement.fullTime,
-                      ),
+                      onTap: () => setState(() {
+                        _arrangement = CookHireArrangement.fullTime;
+                        _syncMinimumBudget(force: true);
+                      }),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 17),
               const _FieldTitle('Working days'),
+              Text(_workingDaysHint),
               const SizedBox(height: 9),
               Wrap(
                 spacing: 7,
@@ -857,10 +867,13 @@ class _RegularCookScreenState extends State<RegularCookScreen> {
                     compact: true,
                     onTap: () {
                       setState(() {
-                        selected
-                            ? _workingDays.remove(day)
-                            : _workingDays.add(day);
-                        _syncMinimumBudget();
+                        if (!_selection.toggleDay(day)) {
+                          _message('Deselect a day first. $_workingDaysHint');
+                        }
+                        // Weekday names do not change the approved short-hire floor.
+                        if (_selection.requiredDays == null) {
+                          _syncMinimumBudget();
+                        }
                       });
                     },
                   );
@@ -1015,7 +1028,7 @@ class _RegularCookScreenState extends State<RegularCookScreen> {
                     : 'Send Invitation',
                 icon: Icons.send_rounded,
                 loading: _submitting,
-                enabled: !_submitting,
+                enabled: !_submitting && _selection.hasExactDays,
                 onPressed: _postRequest,
               ),
             ],

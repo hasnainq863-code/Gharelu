@@ -1,3 +1,4 @@
+import '../../../../shared/domain/regular_requirement_policy.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../booking/domain/entities/worker_offer.dart';
@@ -185,8 +186,10 @@ class FirestoreCookHireService {
     if (normalizedCustomerId.isEmpty) {
       throw const CookHireServiceException('Customer account is unavailable.');
     }
-    if (!CookHireRules.isValidWorkingDays(workingDays)) {
-      throw const CookHireServiceException('Choose at least one working day.');
+    if (!RegularRequirementPolicy.validDays(duration.name, workingDays)) {
+      throw const CookHireServiceException(
+        'Choose the exact required number of unique working days.',
+      );
     }
     if (peopleCount < 1) {
       throw const CookHireServiceException(
@@ -205,11 +208,13 @@ class FirestoreCookHireService {
     }
     if (!CookHireRules.isValidCustomerBudget(
       duration: duration,
+      arrangement: arrangement,
       workingDays: workingDays,
       amount: customerBudget,
     )) {
       final minimum = CookHireRules.minimumBudget(
         duration: duration,
+        arrangement: arrangement,
         workingDays: workingDays,
       );
       throw CookHireServiceException(
@@ -654,27 +659,18 @@ class FirestoreCookHireService {
           'This application cannot be countered now.',
         );
       }
-      final duration = CookHireDurationDetails.tryParse(
-        request['duration'] as String?,
-      );
-      final workingDays = (request['workingDays'] as List? ?? const [])
-          .whereType<num>()
-          .map((value) => value.toInt())
-          .toList();
       final customerBudget = (request['customerBudget'] as num?)?.toInt();
       final workerAsk = (application['workerAsk'] as num?)?.toInt();
-      if (duration == null || customerBudget == null || workerAsk == null) {
+      if (customerBudget == null || workerAsk == null) {
         throw const CookHireServiceException(
           'Application pricing is unavailable.',
         );
       }
-      if (!CookHireRules.isValidCustomerBudget(
-            duration: duration,
-            workingDays: workingDays,
-            amount: amount,
-          ) ||
-          amount < customerBudget ||
-          amount >= workerAsk) {
+      if (!CookHireRules.isValidCustomerCounter(
+        originalBudget: customerBudget,
+        workerAsk: workerAsk,
+        counter: amount,
+      )) {
         throw const CookHireServiceException(
           'Your counter must stay at or above your original budget and below the cook amount.',
         );

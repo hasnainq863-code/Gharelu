@@ -1,3 +1,4 @@
+import '../../../../shared/domain/regular_requirement_policy.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../domain/driver_hire_rules.dart';
@@ -171,9 +172,9 @@ class FirestoreDriverHireService {
       );
     }
     final days = workingDays.toSet().toList()..sort();
-    if (!DriverHireRules.isValidWorkingDays(days)) {
+    if (!RegularRequirementPolicy.validDays(duration.name, workingDays)) {
       throw const DriverHireServiceException(
-        'Select at least one working day.',
+        'Choose the exact required number of unique working days.',
       );
     }
     if (!DriverHireRules.isValidDutyWindow(dutyStartMinutes, dutyEndMinutes)) {

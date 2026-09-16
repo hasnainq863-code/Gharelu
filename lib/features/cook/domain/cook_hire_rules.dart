@@ -1,3 +1,5 @@
+import '../../../shared/domain/regular_requirement_policy.dart';
+
 enum CookHireArrangement { partTime, fullTime }
 
 enum CookHireDuration {
@@ -129,8 +131,14 @@ class CookHireRules {
 
   static int minimumBudget({
     required CookHireDuration duration,
+    CookHireArrangement arrangement = CookHireArrangement.partTime,
     required Iterable<int> workingDays,
   }) {
+    final approved = RegularRequirementPolicy.minimum(
+      duration.name,
+      arrangement.name,
+    );
+    if (approved != null) return approved;
     if (duration.isDaily) {
       return duration.workingDayUnits * minimumDailyRate;
     }
@@ -144,27 +152,46 @@ class CookHireRules {
 
   static bool isValidCustomerBudget({
     required CookHireDuration duration,
+    CookHireArrangement arrangement = CookHireArrangement.partTime,
     required Iterable<int> workingDays,
     required int? amount,
   }) {
     if (amount == null || amount <= 0) return false;
-    final minimum = minimumBudget(duration: duration, workingDays: workingDays);
+    final minimum = minimumBudget(
+      duration: duration,
+      arrangement: arrangement,
+      workingDays: workingDays,
+    );
     return minimum > 0 && amount >= minimum;
   }
 
   static bool isValidWorkerCounter({
     required CookHireDuration duration,
+    CookHireArrangement arrangement = CookHireArrangement.partTime,
     required Iterable<int> workingDays,
     required int? customerBudget,
     required int? workerAmount,
   }) {
-    return isValidCustomerBudget(
-          duration: duration,
-          workingDays: workingDays,
-          amount: customerBudget,
-        ) &&
+    // Negotiation operates on the amount stored on the existing request.
+    // Do not revalidate a historical request against today's posting floor.
+    return customerBudget != null &&
+        customerBudget > 0 &&
         workerAmount != null &&
-        workerAmount >= customerBudget!;
+        workerAmount >= customerBudget;
+  }
+
+  static bool isValidCustomerCounter({
+    required int? originalBudget,
+    required int? workerAsk,
+    required int? counter,
+  }) {
+    // Existing negotiations remain bounded by their original saved budget.
+    return originalBudget != null &&
+        originalBudget > 0 &&
+        workerAsk != null &&
+        counter != null &&
+        counter >= originalBudget &&
+        counter < workerAsk;
   }
 
   static int futureHiringFeeForOnePeriod({

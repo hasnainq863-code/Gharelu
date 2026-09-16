@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Internet required for Firebase, maps and API requests -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -15,6 +16,14 @@
         android:label="Servly"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+
+        <!-- Default channel for Firebase background notifications. -->
+
+        <meta-data
+
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+
+            android:value="gharelu_high_importance" />
 
         <activity
             android:name=".MainActivity"

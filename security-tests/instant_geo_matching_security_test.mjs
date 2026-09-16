@@ -40,7 +40,7 @@ if (!projectId) {
 projectId ||= 'demo-servly-security';
 
 const rules = fs.readFileSync(
-  path.join(root, 'firestore.rules.proposed'),
+  process.env.SERVLY_TEST_RULES_PATH || path.join(root, 'firestore.rules.proposed'),
   'utf8',
 );
 
@@ -67,7 +67,7 @@ function offerData(bookingId, workerId) {
     reviewCount: 10,
     yearsExperience: 5,
     distanceKm: 0,
-    estimatedArrivalMinutes: 10,
+    estimatedArrivalMinutes: 0,
     price: 500,
     tradeOfferType: 'repair',
     isVerified: true,
@@ -218,6 +218,7 @@ async function seedBooking(
 }
 
 try {
+  await testEnv.clearFirestore();
   const customerId = 'geo-customer';
   const workerId = 'geo-worker';
   const otherWorkerId = 'geo-other-worker';
@@ -484,6 +485,10 @@ try {
   );
   console.log('PASS 8: Instant offer without trusted authorization is denied');
 
+  // Refresh immediately before use; emulator compilation must not consume the lease.
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'instant_offer_authorizations', `geo-instant-active_${workerId}`), authorizationData('geo-instant-active', workerId));
+  });
   // 9. Active trusted authorization permits the normal offer transaction.
   await assertSucceeds(
     setDoc(

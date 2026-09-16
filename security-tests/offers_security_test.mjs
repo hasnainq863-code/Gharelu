@@ -704,17 +704,26 @@ try {
   }
   console.log('PASS 14: trusted profile, verification, and jobs snapshots cannot be forged');
 
+  {
+    const ids = await seedSearchable('zero-eta-valid');
+    await assertSucceeds(
+      setDoc(
+        doc(authDb(ids.workerId), 'offers', ids.offerId),
+        offerData(ids, { estimatedArrivalMinutes: 0 }),
+      ),
+    );
+  }
   for (const [caseId, field, value] of [
     ['negative-distance', 'distanceKm', -1],
     ['string-distance', 'distanceKm', '2.5'],
-    ['zero-eta', 'estimatedArrivalMinutes', 0],
+    ['negative-eta', 'estimatedArrivalMinutes', -1],
     ['float-eta', 'estimatedArrivalMinutes', 10.5],
   ]) {
     await deniedCreate(caseId, `TEST 15 ${field}`, {
       overrides: { [field]: value },
     });
   }
-  console.log('PASS 15: distance and ETA numeric types and bounds are enforced');
+  console.log('PASS 15: ETA 0 is allowed as unknown; negative/fractional ETA and invalid distance are denied');
 
   await assertCleanDenied(
     updateDoc(doc(workerDb, 'offers', validIds.offerId), {

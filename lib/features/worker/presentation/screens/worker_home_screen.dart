@@ -14,7 +14,6 @@ import '../../../booking/data/services/instant_worker_matching_service.dart';
 import '../../../booking/domain/entities/worker_offer.dart';
 import '../../../cook/presentation/screens/regular_cook_worker_screen.dart';
 import '../../../driver/presentation/screens/regular_driver_worker_screen.dart';
-import '../../../tracking/presentation/controllers/tracking_controller.dart';
 import '../../domain/entities/worker_active_job_arguments.dart';
 import '../../domain/entities/worker_offer_draft.dart';
 import '../controllers/worker_home_controller.dart';
@@ -33,7 +32,6 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
   late final AuthController _authController;
 
   bool _openingAcceptedJob = false;
-  bool _isSigningOut = false;
   String? _lastAutomaticallyOpenedBookingId;
 
   // ==========================================================================
@@ -164,83 +162,6 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
       ..showSnackBar(
         SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
       );
-  }
-
-  // ==========================================================================
-  // SIGN OUT
-  // ==========================================================================
-
-  Future<void> _signOut() async {
-    if (_isSigningOut || _authController.isLoading) {
-      return;
-    }
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      barrierColor: AppColors.customerPrimary.withValues(alpha: 0.12),
-      builder: (dialogContext) => ServlyWorkerModalFrame(
-        icon: Icons.logout_rounded,
-        title: 'Sign out?',
-        body: Text(
-          'You will need your phone number and password to sign in again.',
-          style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
-            color: AppColors.customerTextSecondary,
-            fontSize: 12.5,
-            height: 1.45,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        actions: Row(
-          children: <Widget>[
-            Expanded(
-              child: ServlyWorkerSecondaryButton(
-                label: 'Stay Signed In',
-                onPressed: () => Navigator.pop(dialogContext, false),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: ServlyWorkerPrimaryButton(
-                label: 'Sign Out',
-                icon: Icons.logout_rounded,
-                height: 52,
-                onPressed: () => Navigator.pop(dialogContext, true),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (!mounted || confirmed != true) {
-      return;
-    }
-
-    setState(() {
-      _isSigningOut = true;
-    });
-
-    final bookingId = _controller.acceptedOffer?['bookingId'] as String?;
-
-    if (bookingId != null && bookingId.trim().isNotEmpty) {
-      final trackingController = serviceLocator<TrackingController>();
-
-      await trackingController.stopWorkerTracking(bookingId: bookingId);
-
-      trackingController.dispose();
-    }
-
-    await _authController.signOut();
-
-    if (!mounted) {
-      return;
-    }
-
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      AppRoutes.phoneLogin,
-      (route) => false,
-    );
   }
 
   // ==========================================================================
@@ -375,7 +296,6 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
     final route = switch (index) {
       1 => AppRoutes.bookingHistory,
       2 => AppRoutes.notifications,
-      3 => AppRoutes.settings,
       _ => null,
     };
 
@@ -459,38 +379,8 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
                   child: _WorkerHeader(
                     name: workerName,
                     verificationStatus: verificationStatus,
-                    isSigningOut: _isSigningOut,
                     onSettings: () {
                       Navigator.pushNamed(context, AppRoutes.settings);
-                    },
-                    onSignOut: _signOut,
-                  ),
-                ),
-              ),
-
-              // ==============================================================
-              // DASHBOARD HERO
-              // ==============================================================
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
-                sliver: SliverToBoxAdapter(
-                  child: _WorkerDashboardHero(
-                    isOnline: isOnline,
-                    hasActiveJob: hasActiveJob,
-                    requestCount: requests.length,
-                    yearsExperience: currentUser?.yearsExperience ?? 0,
-                    rating: currentUser?.ratingAverage ?? 0,
-                    reviewCount: currentUser?.reviewCount ?? 0,
-                  ),
-                ),
-              ),
-
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 5, 20, 5),
-                sliver: SliverToBoxAdapter(
-                  child: _WorkerEarningsShortcut(
-                    onTap: () {
-                      Navigator.pushNamed(context, AppRoutes.financialOverview);
                     },
                   ),
                 ),
@@ -526,9 +416,9 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
               // AVAILABILITY
               // ==============================================================
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 5),
+                padding: const EdgeInsets.fromLTRB(20, 7, 20, 5),
                 sliver: SliverToBoxAdapter(
-                  child: _AvailabilityCard(
+                  child: _WorkerAvailabilityStrip(
                     isOnline: isOnline,
                     hasActiveJob: hasActiveJob,
                     isEnabled: canWork && !hasActiveJob,
@@ -674,71 +564,6 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
   }
 }
 
-class _WorkerEarningsShortcut extends StatelessWidget {
-  const _WorkerEarningsShortcut({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ServlyGlassSurface(
-      level: ServlyGlassLevel.customerCard,
-      radius: 21,
-      blur: 18,
-      animateBorder: false,
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-      onTap: onTap,
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 41,
-            height: 41,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.customerPrimary.withValues(alpha: 0.09),
-            ),
-            child: const Icon(
-              Icons.account_balance_wallet_outlined,
-              color: AppColors.customerPrimary,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'Earnings & Receipts',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: AppColors.customerTextPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Completed Servly jobs by day, week, month, quarter and year.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.customerTextSecondary,
-                    fontSize: 9,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Icon(
-            Icons.chevron_right_rounded,
-            color: AppColors.customerTextSecondary,
-            size: 18,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _RegularCookProfileCard extends StatelessWidget {
   const _RegularCookProfileCard({required this.onTap});
 
@@ -875,16 +700,12 @@ class _WorkerHeader extends StatelessWidget {
   const _WorkerHeader({
     required this.name,
     required this.verificationStatus,
-    required this.isSigningOut,
     required this.onSettings,
-    required this.onSignOut,
   });
 
   final String name;
   final String? verificationStatus;
-  final bool isSigningOut;
   final VoidCallback onSettings;
-  final VoidCallback onSignOut;
 
   String get _initials {
     final parts = name
@@ -977,12 +798,6 @@ class _WorkerHeader extends StatelessWidget {
           tooltip: 'Settings',
           onTap: onSettings,
         ),
-        const SizedBox(width: 7),
-        _HeaderAction(
-          icon: Icons.logout_rounded,
-          tooltip: 'Sign out',
-          onTap: isSigningOut ? null : onSignOut,
-        ),
       ],
     );
   }
@@ -1028,242 +843,11 @@ class _HeaderAction extends StatelessWidget {
 }
 
 // ============================================================================
-// DASHBOARD HERO
-// ============================================================================
-
-class _WorkerDashboardHero extends StatelessWidget {
-  const _WorkerDashboardHero({
-    required this.isOnline,
-    required this.hasActiveJob,
-    required this.requestCount,
-    required this.yearsExperience,
-    required this.rating,
-    required this.reviewCount,
-  });
-
-  final bool isOnline;
-  final bool hasActiveJob;
-
-  final int requestCount;
-  final int yearsExperience;
-
-  final double rating;
-  final int reviewCount;
-
-  @override
-  Widget build(BuildContext context) {
-    return ServlyGlassSurface(
-      level: ServlyGlassLevel.customerLiquid,
-      radius: 28,
-      blur: 28,
-      padding: const EdgeInsets.fromLTRB(17, 17, 17, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: isOnline
-                                ? AppColors.success
-                                : AppColors.customerTextMuted,
-                            boxShadow: isOnline
-                                ? <BoxShadow>[
-                                    BoxShadow(
-                                      color: AppColors.success.withValues(
-                                        alpha: 0.28,
-                                      ),
-                                      blurRadius: 8,
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                        ),
-
-                        const SizedBox(width: 7),
-
-                        Text(
-                          isOnline ? 'ONLINE' : 'OFFLINE',
-                          style: TextStyle(
-                            color: isOnline
-                                ? AppColors.success
-                                : AppColors.customerTextSecondary,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.7,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    Text(
-                      hasActiveJob
-                          ? 'Your job is active'
-                          : isOnline
-                          ? 'Ready for new work'
-                          : 'Ready when you are',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            color: AppColors.customerTextPrimary,
-                            fontSize: 20,
-                            height: 1.05,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
-                          ),
-                    ),
-
-                    const SizedBox(height: 6),
-
-                    Text(
-                      hasActiveJob
-                          ? 'Continue your current service before accepting another job.'
-                          : isOnline
-                          ? 'Nearby Servly requests will appear automatically.'
-                          : 'Go online to start receiving nearby service requests.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.customerTextSecondary,
-                        fontSize: 10.5,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(width: 12),
-
-              Container(
-                width: 62,
-                height: 62,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: AppGradients.customerButton,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.78),
-                  ),
-                ),
-                child: Icon(
-                  hasActiveJob
-                      ? Icons.home_repair_service_rounded
-                      : isOnline
-                      ? Icons.wifi_tethering_rounded
-                      : Icons.work_outline_rounded,
-                  color: Colors.white,
-                  size: 27,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 15),
-
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _WorkerMetric(
-                  icon: Icons.inbox_outlined,
-                  value: '$requestCount',
-                  label: 'Requests',
-                ),
-              ),
-
-              const SizedBox(width: 8),
-
-              Expanded(
-                child: _WorkerMetric(
-                  icon: Icons.star_rounded,
-                  value: reviewCount == 0 ? 'New' : rating.toStringAsFixed(1),
-                  label: 'Rating',
-                ),
-              ),
-
-              const SizedBox(width: 8),
-
-              Expanded(
-                child: _WorkerMetric(
-                  icon: Icons.workspace_premium_outlined,
-                  value: '$yearsExperience',
-                  label: 'Years',
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ============================================================================
-// METRIC
-// ============================================================================
-
-class _WorkerMetric extends StatelessWidget {
-  const _WorkerMetric({
-    required this.icon,
-    required this.value,
-    required this.label,
-  });
-
-  final IconData icon;
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return ServlyGlassSurface(
-      level: ServlyGlassLevel.customerCard,
-      radius: 17,
-      blur: 13,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-      child: Column(
-        children: <Widget>[
-          Icon(icon, size: 16, color: AppColors.customerPrimary),
-
-          const SizedBox(height: 4),
-
-          Text(
-            value,
-            maxLines: 1,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: AppColors.customerTextPrimary,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-
-          const SizedBox(height: 1),
-
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: AppColors.customerTextSecondary,
-              fontSize: 8.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ============================================================================
 // AVAILABILITY
 // ============================================================================
 
-class _AvailabilityCard extends StatelessWidget {
-  const _AvailabilityCard({
+class _WorkerAvailabilityStrip extends StatelessWidget {
+  const _WorkerAvailabilityStrip({
     required this.isOnline,
     required this.hasActiveJob,
     required this.isEnabled,
@@ -1279,75 +863,68 @@ class _AvailabilityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = isProcessing
+    final statusLabel = isProcessing
         ? isOnline
               ? 'Going offline...'
               : 'Going online...'
-        : isOnline
-        ? 'You’re Online'
-        : 'You’re Offline';
-
-    final subtitle = isProcessing
-        ? isOnline
-              ? 'Removing your nearby-worker availability.'
-              : 'Verifying your account, location and nearby-worker availability.'
         : hasActiveJob
-        ? 'Finish your active job before taking new work.'
+        ? 'Offline \u00B7 Active job'
+        : !isEnabled && !isOnline
+        ? 'Offline \u00B7 Verification required'
         : isOnline
-        ? 'Nearby requests are being monitored.'
-        : isEnabled
-        ? 'Go online when you’re ready to work.'
-        : 'Verification is required before going online.';
+        ? 'Online'
+        : 'Offline';
+
+    final statusColor = isProcessing
+        ? AppColors.customerPrimary
+        : isOnline
+        ? AppColors.success
+        : AppColors.customerTextMuted;
 
     return ServlyGlassSurface(
       level: isOnline || isProcessing
           ? ServlyGlassLevel.customerLiquid
           : ServlyGlassLevel.customerCard,
-      radius: ServlyWorkerMetrics.optionRadius,
-      blur: isOnline || isProcessing
-          ? ServlyWorkerMetrics.interactiveBlur
-          : ServlyWorkerMetrics.cardBlur,
+      radius: 20,
+      blur: isOnline || isProcessing ? 20 : 15,
       animateBorder: false,
-      padding: const EdgeInsets.fromLTRB(13, 12, 11, 12),
+      padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
       child: Row(
         children: <Widget>[
-          ServlyWorkerIconTile(
-            icon: isProcessing
-                ? Icons.sync_rounded
-                : isOnline
-                ? Icons.wifi_tethering_rounded
-                : Icons.wifi_off_rounded,
-            selected: isOnline || isProcessing,
-            size: 46,
-            iconSize: 22,
-            radius: 15,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: AppColors.customerTextPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.customerTextSecondary,
-                    fontSize: 9.5,
-                    height: 1.35,
-                  ),
-                ),
-              ],
+          AnimatedContainer(
+            duration: AppAnimations.normal,
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: statusColor,
+              boxShadow: isOnline && !isProcessing
+                  ? <BoxShadow>[
+                      BoxShadow(
+                        color: AppColors.success.withValues(alpha: 0.28),
+                        blurRadius: 8,
+                      ),
+                    ]
+                  : null,
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              statusLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: isOnline && !isProcessing
+                    ? AppColors.success
+                    : AppColors.customerTextSecondary,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.05,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
           ServlyWorkerToggle(
             value: isOnline,
             enabled: isEnabled && !isProcessing,
@@ -1886,8 +1463,8 @@ class _WorkerStatePanel extends StatelessWidget {
 // ============================================================================
 // WORKER BOTTOM NAVIGATION
 //
-// Worker operating destinations remain unchanged. The fifth destination is the
-// explicit bottom-level switch back to Customer mode.
+// Worker Home keeps only the three primary operating destinations.
+// Profile, account switching and sign-out live in Worker Settings.
 // ============================================================================
 
 class _WorkerNavigationBar extends StatelessWidget {
@@ -1915,11 +1492,6 @@ class _WorkerNavigationBar extends StatelessWidget {
           icon: Icons.notifications_outlined,
           selectedIcon: Icons.notifications_rounded,
           label: 'Alerts',
-        ),
-        _WorkerNavDestination(
-          icon: Icons.person_outline_rounded,
-          selectedIcon: Icons.person_rounded,
-          label: 'Profile',
         ),
       ];
 

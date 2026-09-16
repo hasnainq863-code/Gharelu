@@ -13,13 +13,54 @@ void main() {
   ];
 
   group('CookHireRules', () {
-    test('short hire starts at Rs 1,500 per working day', () {
+    test('legacy one-day 1500 request still accepts a worker counter', () {
+      expect(
+        CookHireRules.isValidWorkerCounter(
+          duration: CookHireDuration.oneDay,
+          workingDays: [1],
+          customerBudget: 1500,
+          workerAmount: 1600,
+        ),
+        isTrue,
+      );
+    });
+
+    test('legacy customer counter uses the saved original budget', () {
+      expect(
+        CookHireRules.isValidCustomerCounter(
+          originalBudget: 1500,
+          workerAsk: 2000,
+          counter: 1700,
+        ),
+        isTrue,
+      );
+
+      expect(
+        CookHireRules.isValidCustomerCounter(
+          originalBudget: 1500,
+          workerAsk: 2000,
+          counter: 1400,
+        ),
+        isFalse,
+      );
+
+      expect(
+        CookHireRules.isValidCustomerCounter(
+          originalBudget: 1500,
+          workerAsk: 2000,
+          counter: 2000,
+        ),
+        isFalse,
+      );
+    });
+
+    test('short hire uses approved Part-time matrix', () {
       expect(
         CookHireRules.minimumBudget(
           duration: CookHireDuration.oneDay,
           workingDays: mondayToSaturday,
         ),
-        1500,
+        2000,
       );
       expect(
         CookHireRules.minimumBudget(

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../../../core/design_system/design_system.dart';
+import '../../../../shared/widgets/customer/servly_customer_ui.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/routes/app_routes.dart';
 import '../../../../shared/widgets/surfaces/servly_background.dart';
@@ -829,7 +830,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
           : 'No extra inspection fee. Finish diagnosing the complex issue, then mark Inspection Completed before quoting.';
       statusLabel = 'INSPECTION';
       statusIcon = Icons.manage_search_rounded;
-      statusColor = AppColors.primary;
+      statusColor = AppColors.customerPrimary;
     } else if (stage == TradeStage.complexConversionPending) {
       title = 'Waiting for customer approval';
       message =
@@ -844,7 +845,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
           : 'Complex assessment is complete. Send the repair quote to continue. The 30-minute timer starts only after the first repair quote is sent.';
       statusLabel = 'READY TO QUOTE';
       statusIcon = Icons.fact_check_outlined;
-      statusColor = AppColors.primary;
+      statusColor = AppColors.customerPrimary;
     } else if (stage == TradeStage.negotiating) {
       title = _isCurrentTradeQuoteExpired
           ? 'Current repair quote expired'
@@ -864,7 +865,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
           : Icons.handshake_outlined;
       statusColor = _isCurrentTradeQuoteExpired
           ? AppColors.warning
-          : AppColors.primary;
+          : AppColors.customerPrimary;
     } else {
       return const SizedBox.shrink();
     }
@@ -872,7 +873,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: ServlyGlassSurface(
-        level: ServlyGlassLevel.liquid,
+        level: ServlyGlassLevel.customerLiquid,
         radius: ServlyWorkerMetrics.optionRadius,
         blur: ServlyWorkerMetrics.interactiveBlur,
         animateBorder: false,
@@ -901,7 +902,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                       Text(
                         title,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: AppColors.textPrimary,
+                          color: AppColors.customerTextPrimary,
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
                         ),
@@ -910,7 +911,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                       Text(
                         message,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
+                          color: AppColors.customerTextSecondary,
                           fontSize: 10,
                           height: 1.4,
                         ),
@@ -1079,7 +1080,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
     bool emphasized = false,
   }) {
     return ServlyGlassSurface(
-      level: emphasized ? ServlyGlassLevel.liquid : ServlyGlassLevel.card,
+      level: emphasized ? ServlyGlassLevel.customerLiquid : ServlyGlassLevel.customerCard,
       radius: ServlyWorkerMetrics.compactRadius,
       blur: emphasized
           ? ServlyWorkerMetrics.interactiveBlur
@@ -1091,14 +1092,14 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
           Icon(
             icon,
             size: 15,
-            color: emphasized ? AppColors.success : AppColors.primary,
+            color: emphasized ? AppColors.success : AppColors.customerPrimary,
           ),
           const SizedBox(height: 4),
           Text(
             label,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: AppColors.textMuted,
+              color: AppColors.customerTextMuted,
               fontSize: 7.4,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.3,
@@ -1109,7 +1110,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
             TradePriceFormatter.amount(amount),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: emphasized ? AppColors.success : AppColors.textPrimary,
+              color: emphasized ? AppColors.success : AppColors.customerTextPrimary,
               fontSize: 10.5,
               fontWeight: FontWeight.w900,
             ),
@@ -1626,6 +1627,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                 children: <Widget>[
                   ServlyGlassIconButton(
                     icon: Icons.arrow_back_rounded,
+                    customerStyle: true,
                     tooltip: 'Go back',
                     onPressed: _isProcessing
                         ? null
@@ -1638,7 +1640,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
 
                   Expanded(
                     child: ServlyGlassSurface(
-                      level: ServlyGlassLevel.liquid,
+                      level: ServlyGlassLevel.customerLiquid,
                       radius: 19,
                       blur: 22,
                       padding: const EdgeInsets.symmetric(
@@ -1657,7 +1659,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: Theme.of(context).textTheme.labelLarge
                                   ?.copyWith(
-                                    color: AppColors.textPrimary,
+                                    color: AppColors.customerTextPrimary,
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -1672,6 +1674,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
 
                   ServlyGlassIconButton(
                     icon: Icons.chat_bubble_outline_rounded,
+                    customerStyle: true,
                     tooltip: 'Booking chat',
                     onPressed: _openChat,
                   ),
@@ -1708,7 +1711,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
               return Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                 child: ServlyGlassSurface(
-                  level: ServlyGlassLevel.liquid,
+                  level: ServlyGlassLevel.customerLiquid,
                   radius: 29,
                   blur: 30,
                   padding: EdgeInsets.zero,
@@ -1725,7 +1728,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                           height: 4,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(999),
-                            color: AppColors.textMuted.withValues(alpha: 0.35),
+                            color: AppColors.customerTextMuted.withValues(alpha: 0.35),
                           ),
                         ),
                       ),
@@ -1740,6 +1743,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                         bookingId: widget.bookingId,
                         booking: _displayBooking,
                         status: status,
+                        customerStyle: true,
                       ),
                       if (BookingPhotoGallery.countFromBooking(
                             _displayBooking,
@@ -1760,6 +1764,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                         _MessageCard(
                           message: _trackingController.errorMessage!,
                           isError: true,
+                          customerStyle: true,
                         ),
                       ],
 
@@ -1772,6 +1777,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                       // ======================================================
                       if (status == BookingStatus.workerArriving)
                         _ActionButton(
+                          customerStyle: true,
                           icon: Icons.location_on_rounded,
                           label: 'Mark Arrived',
                           subtitle: 'Confirm when you reach the customer',
@@ -1784,6 +1790,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
 
                       if (status == BookingStatus.arrived && _canStartTradeWork)
                         _ActionButton(
+                          customerStyle: true,
                           icon: Icons.play_circle_outline_rounded,
                           label: _isTradeService
                               ? 'Start Work'
@@ -1800,6 +1807,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
 
                       if (status == BookingStatus.inProgress)
                         _ActionButton(
+                          customerStyle: true,
                           icon: Icons.check_circle_outline_rounded,
                           label: 'Complete Service',
                           subtitle: 'Use this after the work is finished',
@@ -1822,6 +1830,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                       _LiveLocationNotice(
                         isPublishing: _trackingController.isWorkerPublishing,
                         isStale: _trackingController.isLocationStale,
+                        customerStyle: true,
                       ),
 
                       if (_isProcessing) ...<Widget>[
@@ -1830,7 +1839,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                           child: ServlyProcessingLabel(
                             label: 'Updating job...',
                             icon: Icons.auto_awesome_rounded,
-                            color: AppColors.primary,
+                            color: AppColors.customerPrimary,
                           ),
                         ),
                       ],
@@ -1879,9 +1888,10 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
       canPop: !_isProcessing,
 
       child: Scaffold(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.customerBackground,
 
         body: ServlyBackground(
+          customerStyle: true,
           child: SafeArea(
             child: Column(
               children: <Widget>[
@@ -1894,6 +1904,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                     children: <Widget>[
                       ServlyGlassIconButton(
                         icon: Icons.arrow_back_ios_new_rounded,
+                        customerStyle: true,
                         tooltip: 'Go back',
                         onPressed: _isProcessing
                             ? null
@@ -1912,7 +1923,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                               'Active Job',
                               style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(
-                                    color: AppColors.textPrimary,
+                                    color: AppColors.customerTextPrimary,
                                     fontSize: 20,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: -0.4,
@@ -1925,7 +1936,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                               _headerSubtitle(status),
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
-                                    color: AppColors.textSecondary,
+                                    color: AppColors.customerTextSecondary,
                                     fontSize: 9.5,
                                   ),
                             ),
@@ -1936,6 +1947,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                       if (!_isTerminal && _booking != null)
                         ServlyGlassIconButton(
                           icon: Icons.chat_bubble_outline_rounded,
+                          customerStyle: true,
                           tooltip: 'Booking chat',
                           onPressed: _openChat,
                         ),
@@ -1978,6 +1990,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                                   bookingId: widget.bookingId,
                                   booking: _displayBooking,
                                   status: status,
+                                  customerStyle: true,
                                 ),
                                 if (BookingPhotoGallery.countFromBooking(
                                       _displayBooking,
@@ -2002,6 +2015,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                                   _MessageCard(
                                     message: _bookingError!,
                                     isError: true,
+                                    customerStyle: true,
                                   ),
                                 ],
 
@@ -2011,6 +2025,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                                   _MessageCard(
                                     message: _trackingController.errorMessage!,
                                     isError: true,
+                                    customerStyle: true,
                                   ),
                                 ],
 
@@ -2023,6 +2038,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                                 // ============================================
                                 if (status == BookingStatus.workerSelected)
                                   _ActionButton(
+                                    customerStyle: true,
                                     icon: Icons.navigation_rounded,
                                     label: 'Start Journey',
                                     subtitle: _journeyStartSubtitle,
@@ -2037,6 +2053,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                                 // ============================================
                                 if (status == BookingStatus.workerArriving)
                                   _ActionButton(
+                                    customerStyle: true,
                                     icon: Icons.location_on_rounded,
                                     label: 'Mark Arrived',
                                     subtitle:
@@ -2053,6 +2070,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                                 if (status == BookingStatus.arrived &&
                                     _canStartTradeWork)
                                   _ActionButton(
+                                    customerStyle: true,
                                     icon: Icons.play_circle_outline_rounded,
                                     label: _isTradeService
                                         ? 'Start Work'
@@ -2071,6 +2089,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
 
                                 if (status == BookingStatus.inProgress)
                                   _ActionButton(
+                                    customerStyle: true,
                                     icon: Icons.check_circle_outline_rounded,
                                     label: 'Complete Service',
                                     subtitle:
@@ -2125,7 +2144,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                                     child: ServlyProcessingLabel(
                                       label: 'Updating job...',
                                       icon: Icons.auto_awesome_rounded,
-                                      color: AppColors.primary,
+                                      color: AppColors.customerPrimary,
                                     ),
                                   ),
                                 ],
@@ -2133,6 +2152,7 @@ class _WorkerActiveJobScreenState extends State<WorkerActiveJobScreen> {
                                 const SizedBox(height: 15),
 
                                 _LiveLocationNotice(
+                                  customerStyle: true,
                                   isPublishing:
                                       _trackingController.isWorkerPublishing,
                                   isStale: _trackingController.isLocationStale,
@@ -2198,7 +2218,7 @@ class _WorkerJourneyMap extends StatelessWidget {
       destination: destination,
       workerLocation: workerLocation,
       isStale: isStale,
-      customerStyle: false,
+      customerStyle: true,
       fullScreen: fullScreen,
       routePoints: routePoints,
       padding: fullScreen
@@ -2249,9 +2269,10 @@ class _LifecycleHero extends StatelessWidget {
     final data = _lifecycleVisual(status);
 
     return ServlyGlassSurface(
-      level: ServlyGlassLevel.liquid,
-      radius: 27,
-      blur: 27,
+      level: ServlyGlassLevel.customerLiquid,
+      radius: ServlyCustomerMetrics.liquidRadius,
+      blur: ServlyCustomerMetrics.liquidBlur,
+      animateBorder: false,
       padding: const EdgeInsets.fromLTRB(17, 17, 17, 16),
       child: Row(
         children: <Widget>[
@@ -2260,9 +2281,11 @@ class _LifecycleHero extends StatelessWidget {
             height: 58,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: AppGradients.primary,
-              border: Border.all(color: Colors.white.withValues(alpha: 0.72)),
-              boxShadow: AppShadows.blueGlow,
+              gradient: AppGradients.customerButton,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.78),
+              ),
+              boxShadow: AppShadows.customerGlow,
             ),
             child: Icon(data.icon, color: Colors.white, size: 27),
           ),
@@ -2273,14 +2296,14 @@ class _LifecycleHero extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                _StatusChip(status: status),
+                _StatusChip(status: status, customerStyle: true),
 
                 const SizedBox(height: 7),
 
                 Text(
                   data.title,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: AppColors.textPrimary,
+                    color: AppColors.customerTextPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.25,
@@ -2292,7 +2315,7 @@ class _LifecycleHero extends StatelessWidget {
                 Text(
                   data.subtitle,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: AppColors.customerTextSecondary,
                     fontSize: 9.5,
                     height: 1.4,
                   ),
@@ -2362,7 +2385,7 @@ class _LifecycleProgress extends StatelessWidget {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(999),
                     color: active
-                        ? AppColors.primary
+                        ? AppColors.customerPrimary
                         : AppColors.border.withValues(alpha: 0.65),
                   ),
                 ),
@@ -2385,13 +2408,13 @@ class _JobSummaryCard extends StatelessWidget {
     required this.bookingId,
     required this.booking,
     required this.status,
+    this.customerStyle = false,
   });
 
   final String bookingId;
-
   final Map<String, dynamic>? booking;
-
   final BookingStatus? status;
+  final bool customerStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -2406,10 +2429,22 @@ class _JobSummaryCard extends StatelessWidget {
         (booking?['finalPrice'] as num?)?.toDouble() ??
         (booking?['acceptedPrice'] as num?)?.toDouble();
 
+    final primary = customerStyle
+        ? AppColors.customerPrimary
+        : AppColors.primary;
+    final primaryText = customerStyle
+        ? AppColors.customerTextPrimary
+        : AppColors.textPrimary;
+    final mutedText = customerStyle
+        ? AppColors.customerTextMuted
+        : AppColors.textMuted;
+
     return ServlyGlassSurface(
-      level: ServlyGlassLevel.liquid,
-      radius: 25,
-      blur: 24,
+      level: customerStyle
+          ? ServlyGlassLevel.customerLiquid
+          : ServlyGlassLevel.liquid,
+      radius: customerStyle ? ServlyCustomerMetrics.liquidRadius : 25,
+      blur: customerStyle ? ServlyCustomerMetrics.liquidBlur : 24,
       padding: const EdgeInsets.fromLTRB(15, 15, 15, 15),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2421,7 +2456,10 @@ class _JobSummaryCard extends StatelessWidget {
                 height: 46,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(15),
-                  gradient: AppGradients.primary,
+                  gradient: customerStyle
+                      ? AppGradients.customerButton
+                      : AppGradients.primary,
+                  boxShadow: customerStyle ? AppShadows.customerGlow : null,
                 ),
                 child: const Icon(
                   Icons.home_repair_service_rounded,
@@ -2441,7 +2479,7 @@ class _JobSummaryCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: AppColors.textPrimary,
+                        color: primaryText,
                         fontSize: 16,
                         height: 1.15,
                         fontWeight: FontWeight.w800,
@@ -2450,7 +2488,10 @@ class _JobSummaryCard extends StatelessWidget {
 
                     const SizedBox(height: 5),
 
-                    _StatusChip(status: status),
+                    _StatusChip(
+                      status: status,
+                      customerStyle: customerStyle,
+                    ),
                   ],
                 ),
               ),
@@ -2463,7 +2504,12 @@ class _JobSummaryCard extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(13),
-                    color: AppColors.primary.withValues(alpha: 0.08),
+                    color: primary.withValues(alpha: 0.08),
+                    border: customerStyle
+                        ? Border.all(
+                            color: Colors.white.withValues(alpha: 0.62),
+                          )
+                        : null,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -2471,7 +2517,7 @@ class _JobSummaryCard extends StatelessWidget {
                       Text(
                         'PRICE',
                         style: TextStyle(
-                          color: AppColors.textMuted,
+                          color: mutedText,
                           fontSize: 7.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -2479,8 +2525,8 @@ class _JobSummaryCard extends StatelessWidget {
                       const SizedBox(height: 1),
                       Text(
                         'Rs ${price.toStringAsFixed(0)}',
-                        style: const TextStyle(
-                          color: AppColors.primary,
+                        style: TextStyle(
+                          color: primary,
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                         ),
@@ -2498,6 +2544,7 @@ class _JobSummaryCard extends StatelessWidget {
               icon: Icons.location_on_outlined,
               label: 'Customer location',
               value: address,
+              customerStyle: customerStyle,
             ),
           ],
 
@@ -2507,6 +2554,7 @@ class _JobSummaryCard extends StatelessWidget {
             icon: Icons.confirmation_number_outlined,
             label: 'Booking',
             value: bookingId,
+            customerStyle: customerStyle,
           ),
         ],
       ),
@@ -2523,18 +2571,32 @@ class _JobInfoRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.customerStyle = false,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final bool customerStyle;
 
   @override
   Widget build(BuildContext context) {
+    final primary = customerStyle
+        ? AppColors.customerPrimary
+        : AppColors.primary;
+    final primaryText = customerStyle
+        ? AppColors.customerTextPrimary
+        : AppColors.textPrimary;
+    final mutedText = customerStyle
+        ? AppColors.customerTextMuted
+        : AppColors.textMuted;
+
     return ServlyGlassSurface(
-      level: ServlyGlassLevel.card,
-      radius: 16,
-      blur: 13,
+      level: customerStyle
+          ? ServlyGlassLevel.customerCard
+          : ServlyGlassLevel.card,
+      radius: customerStyle ? ServlyCustomerMetrics.compactCardRadius : 16,
+      blur: customerStyle ? ServlyCustomerMetrics.cardBlur : 13,
       padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2544,9 +2606,9 @@ class _JobInfoRow extends StatelessWidget {
             height: 31,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.primary.withValues(alpha: 0.08),
+              color: primary.withValues(alpha: 0.08),
             ),
-            child: Icon(icon, size: 15, color: AppColors.primary),
+            child: Icon(icon, size: 15, color: primary),
           ),
 
           const SizedBox(width: 8),
@@ -2558,7 +2620,7 @@ class _JobInfoRow extends StatelessWidget {
                 Text(
                   label,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: AppColors.textMuted,
+                    color: mutedText,
                     fontSize: 8,
                     fontWeight: FontWeight.w600,
                   ),
@@ -2571,7 +2633,7 @@ class _JobInfoRow extends StatelessWidget {
                   maxLines: 4,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textPrimary,
+                    color: primaryText,
                     fontSize: 9.7,
                     height: 1.35,
                     fontWeight: FontWeight.w600,
@@ -2591,9 +2653,13 @@ class _JobInfoRow extends StatelessWidget {
 // ============================================================================
 
 class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status});
+  const _StatusChip({
+    required this.status,
+    this.customerStyle = false,
+  });
 
   final BookingStatus? status;
+  final bool customerStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -2609,13 +2675,20 @@ class _StatusChip extends StatelessWidget {
       null => 'LOADING',
     };
 
+    final defaultPrimary = customerStyle
+        ? AppColors.customerPrimary
+        : AppColors.primary;
+    final muted = customerStyle
+        ? AppColors.customerTextMuted
+        : AppColors.textMuted;
+
     final color = switch (status) {
       BookingStatus.completed => AppColors.success,
       BookingStatus.cancelled => AppColors.error,
-      BookingStatus.expired => AppColors.textMuted,
+      BookingStatus.expired => muted,
       BookingStatus.arrived => AppColors.success,
-      BookingStatus.inProgress => AppColors.primary,
-      _ => AppColors.primary,
+      BookingStatus.inProgress => defaultPrimary,
+      _ => defaultPrimary,
     };
 
     return ServlyWorkerStatusPill(
@@ -2646,14 +2719,14 @@ class _ActionButton extends StatelessWidget {
     required this.label,
     required this.subtitle,
     required this.onPressed,
+    this.customerStyle = false,
   });
 
   final IconData icon;
-
   final String label;
   final String subtitle;
-
   final VoidCallback? onPressed;
+  final bool customerStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -2666,10 +2739,20 @@ class _ActionButton extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 61),
           padding: const EdgeInsets.fromLTRB(13, 9, 13, 9),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(19),
-            gradient: AppGradients.primary,
-            border: Border.all(color: Colors.white.withValues(alpha: 0.65)),
-            boxShadow: AppShadows.blueGlow,
+            borderRadius: BorderRadius.circular(
+              customerStyle ? ServlyCustomerMetrics.compactCardRadius : 19,
+            ),
+            gradient: customerStyle
+                ? AppGradients.customerButton
+                : AppGradients.primary,
+            border: Border.all(
+              color: Colors.white.withValues(
+                alpha: customerStyle ? 0.78 : 0.65,
+              ),
+            ),
+            boxShadow: customerStyle
+                ? AppShadows.customerGlow
+                : AppShadows.blueGlow,
           ),
           child: Row(
             children: <Widget>[
@@ -2704,7 +2787,9 @@ class _ActionButton extends StatelessWidget {
                     Text(
                       subtitle,
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.78),
+                        color: Colors.white.withValues(
+                          alpha: customerStyle ? 0.82 : 0.78,
+                        ),
                         fontSize: 8.7,
                         height: 1.25,
                       ),
@@ -2773,7 +2858,7 @@ class _TrackingStatusPill extends StatelessWidget {
         ? AppColors.success
         : isStale
         ? AppColors.warning
-        : AppColors.textSecondary;
+        : AppColors.customerTextSecondary;
 
     return ServlyWorkerStatusPill(
       label: label,
@@ -2797,11 +2882,13 @@ class _LiveLocationNotice extends StatelessWidget {
     required this.isPublishing,
     required this.isStale,
     this.terminal = false,
+    this.customerStyle = false,
   });
 
   final bool isPublishing;
   final bool isStale;
   final bool terminal;
+  final bool customerStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -2821,18 +2908,30 @@ class _LiveLocationNotice extends StatelessWidget {
               : 'Your live location is being shared for this booking.'
         : 'Location sharing starts when you begin the journey.';
 
+    final secondaryText = customerStyle
+        ? AppColors.customerTextSecondary
+        : AppColors.textSecondary;
+    final primaryText = customerStyle
+        ? AppColors.customerTextPrimary
+        : AppColors.textPrimary;
+    final idleColor = customerStyle
+        ? AppColors.customerPrimary
+        : AppColors.primary;
+
     final color = terminal
-        ? AppColors.textSecondary
+        ? secondaryText
         : isPublishing && !isStale
         ? AppColors.success
         : isStale
         ? AppColors.warning
-        : AppColors.primary;
+        : idleColor;
 
     return ServlyGlassSurface(
-      level: ServlyGlassLevel.card,
-      radius: 18,
-      blur: 15,
+      level: customerStyle
+          ? ServlyGlassLevel.customerCard
+          : ServlyGlassLevel.card,
+      radius: customerStyle ? ServlyCustomerMetrics.compactCardRadius : 18,
+      blur: customerStyle ? ServlyCustomerMetrics.cardBlur : 15,
       padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2864,7 +2963,7 @@ class _LiveLocationNotice extends StatelessWidget {
                 Text(
                   title,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: AppColors.textPrimary,
+                    color: primaryText,
                     fontSize: 9.7,
                     fontWeight: FontWeight.w700,
                   ),
@@ -2875,7 +2974,7 @@ class _LiveLocationNotice extends StatelessWidget {
                 Text(
                   message,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: secondaryText,
                     fontSize: 8.8,
                     height: 1.35,
                   ),
@@ -2926,14 +3025,17 @@ class _TerminalJobCard extends StatelessWidget {
         ? 'This service has been completed and is now available in booking history.'
         : 'No further job actions are available for this booking.';
 
-    final color = completed ? AppColors.success : AppColors.textSecondary;
+    final color = completed
+        ? AppColors.success
+        : AppColors.customerTextSecondary;
 
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: ServlyGlassSurface(
-        level: ServlyGlassLevel.liquid,
-        radius: 22,
-        blur: 21,
+        level: ServlyGlassLevel.customerLiquid,
+        radius: ServlyCustomerMetrics.liquidRadius,
+        blur: ServlyCustomerMetrics.liquidBlur,
+        animateBorder: false,
         padding: const EdgeInsets.fromLTRB(13, 13, 13, 13),
         child: Row(
           children: <Widget>[
@@ -2962,7 +3064,7 @@ class _TerminalJobCard extends StatelessWidget {
                   Text(
                     title,
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: AppColors.textPrimary,
+                      color: AppColors.customerTextPrimary,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w800,
                     ),
@@ -2973,7 +3075,7 @@ class _TerminalJobCard extends StatelessWidget {
                   Text(
                     message,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: AppColors.customerTextSecondary,
                       fontSize: 9,
                       height: 1.35,
                     ),
@@ -2993,20 +3095,32 @@ class _TerminalJobCard extends StatelessWidget {
 // ============================================================================
 
 class _MessageCard extends StatelessWidget {
-  const _MessageCard({required this.message, this.isError = false});
+  const _MessageCard({
+    required this.message,
+    this.isError = false,
+    this.customerStyle = false,
+  });
 
   final String message;
-
   final bool isError;
+  final bool customerStyle;
 
   @override
   Widget build(BuildContext context) {
-    final color = isError ? AppColors.error : AppColors.primary;
+    final infoColor = customerStyle
+        ? AppColors.customerPrimary
+        : AppColors.primary;
+    final color = isError ? AppColors.error : infoColor;
+    final secondaryText = customerStyle
+        ? AppColors.customerTextSecondary
+        : AppColors.textSecondary;
 
     return ServlyGlassSurface(
-      level: ServlyGlassLevel.card,
-      radius: 18,
-      blur: 15,
+      level: customerStyle
+          ? ServlyGlassLevel.customerCard
+          : ServlyGlassLevel.card,
+      radius: customerStyle ? ServlyCustomerMetrics.compactCardRadius : 18,
+      blur: customerStyle ? ServlyCustomerMetrics.cardBlur : 15,
       padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3035,7 +3149,7 @@ class _MessageCard extends StatelessWidget {
               child: Text(
                 message,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
+                  color: secondaryText,
                   fontSize: 9.5,
                   height: 1.4,
                 ),
@@ -3059,9 +3173,10 @@ class _LoadingJob extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: ServlyGlassSurface(
-        level: ServlyGlassLevel.liquid,
-        radius: 23,
-        blur: 23,
+        level: ServlyGlassLevel.customerLiquid,
+        radius: ServlyCustomerMetrics.liquidRadius,
+        blur: ServlyCustomerMetrics.liquidBlur,
+        animateBorder: false,
         padding: const EdgeInsets.fromLTRB(25, 20, 25, 19),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -3085,7 +3200,7 @@ class _LoadingJob extends StatelessWidget {
             Text(
               'Loading active job...',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
+                color: AppColors.customerTextSecondary,
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
               ),
@@ -3182,7 +3297,7 @@ class _StatusDot extends StatelessWidget {
     final color =
         status == BookingStatus.arrived || status == BookingStatus.completed
         ? AppColors.success
-        : AppColors.primary;
+        : AppColors.customerPrimary;
 
     return Container(
       width: 7,

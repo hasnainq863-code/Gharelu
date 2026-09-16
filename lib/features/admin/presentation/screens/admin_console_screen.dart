@@ -509,17 +509,28 @@ class _AdminConsoleScreenState extends State<AdminConsoleScreen> {
                       radius: 22,
                       blur: 22,
                       padding: const EdgeInsets.all(5),
-                      child: const TabBar(
-                        isScrollable: false,
-                        tabAlignment: TabAlignment.fill,
+                      child: TabBar(
+                        isScrollable: true,
+                        tabAlignment: TabAlignment.start,
+                        physics: const BouncingScrollPhysics(),
                         dividerColor: Colors.transparent,
-                        indicatorColor: AppColors.customerPrimary,
-                        indicatorWeight: 2.4,
                         indicatorSize: TabBarIndicatorSize.tab,
-                        labelColor: AppColors.customerPrimary,
+                        indicatorPadding: const EdgeInsets.symmetric(
+                          horizontal: 2,
+                          vertical: 3,
+                        ),
+                        indicator: BoxDecoration(
+                          gradient: AppGradients.customerButton,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.72),
+                          ),
+                          boxShadow: AppShadows.customerGlow,
+                        ),
+                        labelColor: Colors.white,
                         unselectedLabelColor: AppColors.customerTextSecondary,
-                        labelPadding: EdgeInsets.symmetric(horizontal: 1),
-                        tabs: <Widget>[
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 10),
+                        tabs: const <Widget>[
                           _AdminTab(
                             icon: Icons.dashboard_outlined,
                             label: 'Dashboard',
@@ -625,21 +636,21 @@ class _AdminTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tab(
-      height: 44,
+      height: 48,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-          Icon(icon, size: 13),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              maxLines: 1,
-              style: const TextStyle(
-                fontSize: 7.2,
-                fontWeight: FontWeight.w700,
-              ),
+          Icon(icon, size: 15),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            maxLines: 1,
+            softWrap: false,
+            style: const TextStyle(
+              fontSize: 10.2,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.1,
             ),
           ),
         ],

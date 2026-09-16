@@ -308,7 +308,7 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
 
     final isInstant = request.bookingType == BookingType.instant;
 
-    final accentColor = isInstant ? AppColors.primary : AppColors.warning;
+    final accentColor = isInstant ? AppColors.customerPrimary : AppColors.warning;
 
     final selectedPrice = double.tryParse(_priceController.text.trim());
 
@@ -317,9 +317,10 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
 
       child: Scaffold(
         resizeToAvoidBottomInset: true,
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.customerBackground,
 
         body: ServlyBackground(
+          customerStyle: true,
           child: SafeArea(
             child: Column(
               children: <Widget>[
@@ -342,7 +343,7 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
                               'Respond to Request',
                               style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(
-                                    color: AppColors.textPrimary,
+                                    color: AppColors.customerTextPrimary,
                                     fontSize: 20,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: -0.4,
@@ -355,7 +356,7 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
                               'Accept the customer offer or send your response',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
-                                    color: AppColors.textSecondary,
+                                    color: AppColors.customerTextSecondary,
                                     fontSize: 9.5,
                                   ),
                             ),
@@ -513,7 +514,7 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
                               )
                             else
                               ServlyGlassSurface(
-                                level: ServlyGlassLevel.liquid,
+                                level: ServlyGlassLevel.customerLiquid,
                                 radius: 27,
                                 blur: 27,
                                 padding: const EdgeInsets.fromLTRB(
@@ -558,7 +559,7 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
                                                     .titleMedium
                                                     ?.copyWith(
                                                       color:
-                                                          AppColors.textPrimary,
+                                                          AppColors.customerTextPrimary,
                                                       fontSize: 14,
                                                       fontWeight:
                                                           FontWeight.w800,
@@ -588,7 +589,7 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
                                     // PRICE FIELD
                                     // ==========================================
                                     ServlyGlassSurface(
-                                      level: ServlyGlassLevel.card,
+                                      level: ServlyGlassLevel.customerCard,
                                       radius: 19,
                                       blur: 15,
                                       padding: EdgeInsets.zero,
@@ -617,7 +618,7 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
                                             .textTheme
                                             .headlineSmall
                                             ?.copyWith(
-                                              color: AppColors.textPrimary,
+                                              color: AppColors.customerTextPrimary,
                                               fontSize: 23,
                                               fontWeight: FontWeight.w800,
                                             ),
@@ -668,7 +669,7 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
                                               .textTheme
                                               .labelMedium
                                               ?.copyWith(
-                                                color: AppColors.textSecondary,
+                                                color: AppColors.customerTextSecondary,
                                                 fontSize: 9.5,
                                                 fontWeight: FontWeight.w700,
                                               ),
@@ -771,7 +772,7 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
                                                   .bodySmall
                                                   ?.copyWith(
                                                     color:
-                                                        AppColors.textSecondary,
+                                                        AppColors.customerTextSecondary,
                                                     fontSize: 9.5,
                                                     height: 1.4,
                                                   ),
@@ -790,7 +791,7 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
                             // REMINDER
                             // ================================================
                             ServlyGlassSurface(
-                              level: ServlyGlassLevel.card,
+                              level: ServlyGlassLevel.customerCard,
                               radius: 20,
                               blur: 16,
                               padding: const EdgeInsets.fromLTRB(
@@ -807,14 +808,14 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
                                     height: 36,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: AppColors.primary.withValues(
+                                      color: AppColors.customerPrimary.withValues(
                                         alpha: 0.08,
                                       ),
                                     ),
                                     child: const Icon(
                                       Icons.verified_user_outlined,
                                       size: 18,
-                                      color: AppColors.primary,
+                                      color: AppColors.customerPrimary,
                                     ),
                                   ),
 
@@ -827,7 +828,7 @@ class _SendOfferScreenState extends State<SendOfferScreen> {
                                           .textTheme
                                           .bodySmall
                                           ?.copyWith(
-                                            color: AppColors.textSecondary,
+                                            color: AppColors.customerTextSecondary,
                                             fontSize: 9.7,
                                             height: 1.42,
                                           ),
@@ -898,7 +899,7 @@ class _DriverOfferCard extends StatelessWidget {
         : 'up to ${request.driverDurationHours ?? 2} hours';
 
     return ServlyGlassSurface(
-      level: ServlyGlassLevel.liquid,
+      level: ServlyGlassLevel.customerLiquid,
       radius: ServlyWorkerMetrics.liquidRadius,
       blur: ServlyWorkerMetrics.liquidBlur,
       animateBorder: false,
@@ -924,7 +925,7 @@ class _DriverOfferCard extends StatelessWidget {
                     Text(
                       'Respond to Driver request',
                       style: theme.textTheme.titleMedium?.copyWith(
-                        color: AppColors.textPrimary,
+                        color: AppColors.customerTextPrimary,
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                       ),
@@ -933,7 +934,7 @@ class _DriverOfferCard extends StatelessWidget {
                     Text(
                       '$vehicle • $transmission • $duty',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: AppColors.customerTextSecondary,
                         fontSize: 9.8,
                         height: 1.35,
                         fontWeight: FontWeight.w600,
@@ -954,7 +955,7 @@ class _DriverOfferCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           ServlyGlassSurface(
-            level: ServlyGlassLevel.card,
+            level: ServlyGlassLevel.customerCard,
             radius: ServlyWorkerMetrics.compactRadius,
             blur: ServlyWorkerMetrics.nestedBlur,
             animateBorder: false,
@@ -964,7 +965,7 @@ class _DriverOfferCard extends StatelessWidget {
                   ? 'Customer provides the vehicle and pays fuel, tolls and parking. When necessary, reasonable accommodation and meals are the customer’s responsibility. A one-way trip may require customer-funded return transport.'
                   : 'Customer provides the vehicle. Driver pricing is for the agreed duty time, not distance.',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
+                color: AppColors.customerTextSecondary,
                 fontSize: 9.5,
                 height: 1.42,
                 fontWeight: FontWeight.w500,
@@ -973,7 +974,7 @@ class _DriverOfferCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           ServlyGlassSurface(
-            level: ServlyGlassLevel.card,
+            level: ServlyGlassLevel.customerCard,
             radius: ServlyWorkerMetrics.compactRadius,
             blur: ServlyWorkerMetrics.nestedBlur,
             animateBorder: false,
@@ -1021,7 +1022,7 @@ class _DriverOfferCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: ServlyGlassSurface(
-                  level: ServlyGlassLevel.card,
+                  level: ServlyGlassLevel.customerCard,
                   radius: ServlyWorkerMetrics.compactRadius,
                   blur: ServlyWorkerMetrics.nestedBlur,
                   animateBorder: false,
@@ -1034,7 +1035,7 @@ class _DriverOfferCard extends StatelessWidget {
                       Text(
                         'YOUR RESPONSE',
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: AppColors.textMuted,
+                          color: AppColors.customerTextMuted,
                           fontSize: 8,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.45,
@@ -1045,7 +1046,7 @@ class _DriverOfferCard extends StatelessWidget {
                         DriverPriceFormatter.amount(price),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.headlineSmall?.copyWith(
-                          color: AppColors.primary,
+                          color: AppColors.customerPrimary,
                           fontSize: 21,
                           fontWeight: FontWeight.w900,
                         ),
@@ -1056,7 +1057,7 @@ class _DriverOfferCard extends StatelessWidget {
                             ? 'ACCEPT EXACT'
                             : 'COUNTER OFFER',
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: AppColors.textMuted,
+                          color: AppColors.customerTextMuted,
                           fontSize: 8,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.35,
@@ -1081,7 +1082,7 @@ class _DriverOfferCard extends StatelessWidget {
             'Accept the customer amount or counter higher. There is no artificial maximum.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
+              color: AppColors.customerTextSecondary,
               fontSize: 9.3,
               height: 1.35,
               fontWeight: FontWeight.w500,
@@ -1113,10 +1114,10 @@ class _CookMealOfferCard extends StatelessWidget {
     final theme = Theme.of(context);
     final customerOffer = request.customerCookOffer!;
     final accentColor = request.isInstant
-        ? AppColors.primary
+        ? AppColors.customerPrimary
         : AppColors.warning;
     return ServlyGlassSurface(
-      level: ServlyGlassLevel.liquid,
+      level: ServlyGlassLevel.customerLiquid,
       radius: 27,
       blur: 27,
       padding: const EdgeInsets.fromLTRB(17, 17, 17, 18),
@@ -1126,7 +1127,7 @@ class _CookMealOfferCard extends StatelessWidget {
           Text(
             'Complete meal offer',
             style: theme.textTheme.titleMedium?.copyWith(
-              color: AppColors.textPrimary,
+              color: AppColors.customerTextPrimary,
               fontSize: 14,
               fontWeight: FontWeight.w800,
             ),
@@ -1135,7 +1136,7 @@ class _CookMealOfferCard extends StatelessWidget {
           Text(
             '${request.cookPeopleCount} ${request.cookPeopleCount == 1 ? 'person' : 'people'} • ingredients provided by customer',
             style: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
+              color: AppColors.customerTextSecondary,
               fontSize: 9.5,
             ),
           ),
@@ -1186,7 +1187,7 @@ class _CookMealOfferCard extends StatelessWidget {
                     Text(
                       'Accept exact or counter higher',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: AppColors.textMuted,
+                        color: AppColors.customerTextMuted,
                         fontSize: 8.5,
                       ),
                     ),
@@ -1235,7 +1236,7 @@ class _TradeOfferCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accentColor = request.isInstant
-        ? AppColors.primary
+        ? AppColors.customerPrimary
         : AppColors.warning;
     final customerOffer = request.customerTradeOffer!;
     final inspectionFirst = request.isInspectionFirst;
@@ -1254,7 +1255,7 @@ class _TradeOfferCard extends StatelessWidget {
         : TradeNegotiationRules.inspectionOfferIncrement;
 
     return ServlyGlassSurface(
-      level: ServlyGlassLevel.liquid,
+      level: ServlyGlassLevel.customerLiquid,
       radius: 27,
       blur: 27,
       padding: const EdgeInsets.fromLTRB(17, 17, 17, 18),
@@ -1286,7 +1287,7 @@ class _TradeOfferCard extends StatelessWidget {
                           ? 'Customer requested inspection first'
                           : 'Choose offer type',
                       style: theme.textTheme.titleMedium?.copyWith(
-                        color: AppColors.textPrimary,
+                        color: AppColors.customerTextPrimary,
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                       ),
@@ -1297,7 +1298,7 @@ class _TradeOfferCard extends StatelessWidget {
                           ? 'Accept the inspection offer or counter higher. Repair can be quoted after inspection.'
                           : 'Price the job now or request an inspection first.',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: AppColors.customerTextSecondary,
                         fontSize: 9.5,
                         height: 1.35,
                       ),
@@ -1338,7 +1339,7 @@ class _TradeOfferCard extends StatelessWidget {
           ],
           const SizedBox(height: 14),
           ServlyGlassSurface(
-            level: ServlyGlassLevel.card,
+            level: ServlyGlassLevel.customerCard,
             radius: 18,
             blur: 14,
             padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
@@ -1393,7 +1394,7 @@ class _TradeOfferCard extends StatelessWidget {
           Text(
             isRepair ? 'Your repair offer' : 'Your inspection offer',
             style: theme.textTheme.labelMedium?.copyWith(
-              color: AppColors.textSecondary,
+              color: AppColors.customerTextSecondary,
               fontSize: 10,
               fontWeight: FontWeight.w700,
             ),
@@ -1430,7 +1431,7 @@ class _TradeOfferCard extends StatelessWidget {
                           ? 'Rs 100 increments • max Rs 10,000'
                           : 'Rs 50 increments • Rs 350-1,500',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: AppColors.textMuted,
+                        color: AppColors.customerTextMuted,
                         fontSize: 8.5,
                       ),
                     ),
@@ -1458,7 +1459,7 @@ class _TradeOfferCard extends StatelessWidget {
                   ? 'After inspection, mark Inspection Completed. Then choose Send Repair Quote or Finish Inspection.'
                   : 'This is an inspection fee, not the final repair price.',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
+                color: AppColors.customerTextSecondary,
                 fontSize: 9.5,
                 height: 1.4,
               ),
@@ -1513,7 +1514,7 @@ class _TradeTypeButton extends StatelessWidget {
               Icon(
                 icon,
                 size: 15,
-                color: selected ? accentColor : AppColors.textSecondary,
+                color: selected ? accentColor : AppColors.customerTextSecondary,
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -1522,7 +1523,7 @@ class _TradeTypeButton extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: selected ? accentColor : AppColors.textSecondary,
+                    color: selected ? accentColor : AppColors.customerTextSecondary,
                     fontSize: 9,
                     fontWeight: FontWeight.w800,
                   ),
@@ -1555,7 +1556,7 @@ class _CleaningOfferCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accentColor = request.isInstant
-        ? AppColors.primary
+        ? AppColors.customerPrimary
         : AppColors.warning;
     final customerRate = request.customerHourlyRate!;
     final durationHours = request.durationHours!;
@@ -1570,7 +1571,7 @@ class _CleaningOfferCard extends StatelessWidget {
         enabled && hourlyRate < CleaningPricingRules.maximumHourlyRate;
 
     return ServlyGlassSurface(
-      level: ServlyGlassLevel.liquid,
+      level: ServlyGlassLevel.customerLiquid,
       radius: 27,
       blur: 27,
       padding: const EdgeInsets.fromLTRB(17, 17, 17, 18),
@@ -1600,7 +1601,7 @@ class _CleaningOfferCard extends StatelessWidget {
                     Text(
                       'Cleaning price',
                       style: theme.textTheme.titleMedium?.copyWith(
-                        color: AppColors.textPrimary,
+                        color: AppColors.customerTextPrimary,
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                       ),
@@ -1609,7 +1610,7 @@ class _CleaningOfferCard extends StatelessWidget {
                     Text(
                       'Accept the customer rate or send a higher counter offer.',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: AppColors.customerTextSecondary,
                         fontSize: 9.5,
                       ),
                     ),
@@ -1620,7 +1621,7 @@ class _CleaningOfferCard extends StatelessWidget {
           ),
           const SizedBox(height: 15),
           ServlyGlassSurface(
-            level: ServlyGlassLevel.card,
+            level: ServlyGlassLevel.customerCard,
             radius: 18,
             blur: 14,
             padding: const EdgeInsets.all(12),
@@ -1678,7 +1679,7 @@ class _CleaningOfferCard extends StatelessWidget {
           Text(
             'Your offer',
             style: theme.textTheme.labelMedium?.copyWith(
-              color: AppColors.textSecondary,
+              color: AppColors.customerTextSecondary,
               fontSize: 10,
               fontWeight: FontWeight.w700,
             ),
@@ -1708,7 +1709,7 @@ class _CleaningOfferCard extends StatelessWidget {
                     Text(
                       'Rs 50 increments',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: AppColors.textMuted,
+                        color: AppColors.customerTextMuted,
                         fontSize: 8.5,
                       ),
                     ),
@@ -1726,7 +1727,7 @@ class _CleaningOfferCard extends StatelessWidget {
           ),
           const SizedBox(height: 13),
           ServlyGlassSurface(
-            level: ServlyGlassLevel.card,
+            level: ServlyGlassLevel.customerCard,
             radius: 16,
             blur: 13,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1735,14 +1736,14 @@ class _CleaningOfferCard extends StatelessWidget {
                 const Icon(
                   Icons.receipt_long_outlined,
                   size: 17,
-                  color: AppColors.textSecondary,
+                  color: AppColors.customerTextSecondary,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'Your total',
                     style: theme.textTheme.labelMedium?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: AppColors.customerTextSecondary,
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1784,12 +1785,12 @@ class _CleaningRateStepButton extends StatelessWidget {
         width: 43,
         height: 43,
         child: ServlyGlassSurface(
-          level: ServlyGlassLevel.card,
+          level: ServlyGlassLevel.customerCard,
           radius: 15,
           blur: 14,
           padding: EdgeInsets.zero,
           onTap: enabled ? onPressed : null,
-          child: Center(child: Icon(icon, size: 20, color: AppColors.primary)),
+          child: Center(child: Icon(icon, size: 20, color: AppColors.customerPrimary)),
         ),
       ),
     );
@@ -1811,7 +1812,7 @@ class _CleaningOfferMetric extends StatelessWidget {
         Text(
           label,
           style: theme.textTheme.labelSmall?.copyWith(
-            color: AppColors.textMuted,
+            color: AppColors.customerTextMuted,
             fontSize: 8,
             fontWeight: FontWeight.w600,
           ),
@@ -1820,7 +1821,7 @@ class _CleaningOfferMetric extends StatelessWidget {
         Text(
           value,
           style: theme.textTheme.labelMedium?.copyWith(
-            color: AppColors.textPrimary,
+            color: AppColors.customerTextPrimary,
             fontSize: 9.5,
             height: 1.2,
             fontWeight: FontWeight.w800,
@@ -1847,7 +1848,7 @@ class _BackButton extends StatelessWidget {
         width: 44,
         height: 44,
         child: ServlyGlassSurface(
-          level: ServlyGlassLevel.liquid,
+          level: ServlyGlassLevel.customerLiquid,
           radius: 15,
           blur: 17,
           padding: EdgeInsets.zero,
@@ -1860,7 +1861,7 @@ class _BackButton extends StatelessWidget {
             child: Icon(
               Icons.arrow_back_ios_new_rounded,
               size: 17,
-              color: AppColors.textPrimary,
+              color: AppColors.customerTextPrimary,
             ),
           ),
         ),
@@ -1912,7 +1913,7 @@ class _RequestSummary extends StatelessWidget {
     final landmark = request.landmark?.trim() ?? '';
 
     return ServlyGlassSurface(
-      level: isInstant ? ServlyGlassLevel.liquid : ServlyGlassLevel.card,
+      level: isInstant ? ServlyGlassLevel.customerLiquid : ServlyGlassLevel.customerCard,
       radius: 25,
       blur: isInstant ? 24 : 18,
       padding: const EdgeInsets.fromLTRB(15, 15, 15, 15),
@@ -1925,7 +1926,7 @@ class _RequestSummary extends StatelessWidget {
                 width: 58,
                 height: 58,
                 child: ServlyGlassSurface(
-                  level: ServlyGlassLevel.card,
+                  level: ServlyGlassLevel.customerCard,
                   radius: 18,
                   blur: 13,
                   padding: const EdgeInsets.all(6),
@@ -1967,7 +1968,7 @@ class _RequestSummary extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: AppColors.textPrimary,
+                        color: AppColors.customerTextPrimary,
                         fontSize: 16,
                         height: 1.12,
                         fontWeight: FontWeight.w800,
@@ -1981,14 +1982,14 @@ class _RequestSummary extends StatelessWidget {
                         const Icon(
                           Icons.near_me_outlined,
                           size: 13,
-                          color: AppColors.textSecondary,
+                          color: AppColors.customerTextSecondary,
                         ),
                         const SizedBox(width: 4),
                         Text(
                           request.distanceLabel,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
-                                color: AppColors.textSecondary,
+                                color: AppColors.customerTextSecondary,
                                 fontSize: 9,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -2034,12 +2035,12 @@ class _RequestSummary extends StatelessWidget {
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
-                color: AppColors.surfaceBlue.withValues(alpha: 0.60),
+                color: Colors.white.withValues(alpha: 0.40),
               ),
               child: Text(
                 description,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
+                  color: AppColors.customerTextSecondary,
                   fontSize: 9.8,
                   height: 1.4,
                 ),
@@ -2104,7 +2105,7 @@ class _SummaryLine extends StatelessWidget {
             child: Text(
               value,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
+                color: AppColors.customerTextSecondary,
                 fontSize: 9.8,
                 height: 1.35,
                 fontWeight: FontWeight.w600,
@@ -2161,7 +2162,7 @@ class _PriceOption extends StatelessWidget {
           child: Text(
             'Rs ${value.toStringAsFixed(0)}',
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: selected ? accentColor : AppColors.textPrimary,
+              color: selected ? accentColor : AppColors.customerTextPrimary,
               fontSize: 10.5,
               fontWeight: FontWeight.w800,
             ),
@@ -2199,7 +2200,7 @@ class _BottomSendAction extends StatelessWidget {
         12 + MediaQuery.of(context).padding.bottom,
       ),
       child: ServlyGlassSurface(
-        level: ServlyGlassLevel.liquid,
+        level: ServlyGlassLevel.customerLiquid,
         radius: 24,
         blur: 25,
         animateBorder: false,

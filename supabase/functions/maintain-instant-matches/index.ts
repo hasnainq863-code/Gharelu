@@ -1,3 +1,4 @@
+import { assertMatchingEnvironment } from "../_shared/matching_environment.mjs";
 import { newInstantMatchNotification } from '../_shared/instant_match_notification.ts';
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -56,6 +57,7 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: "Server configuration error." }, 500);
     }
 
+    assertMatchingEnvironment(url, Deno.env.get("FIREBASE_PROJECT_ID")?.trim());
     const firestore = new FirestoreAdminClient();
     const now = new Date();
     const bookingDocuments = await activeInstantBookings(firestore, now);

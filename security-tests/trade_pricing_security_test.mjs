@@ -381,6 +381,7 @@ async function sendFirstRepairQuote(ids, amount, quoteVersion = 1) {
     tradeQuoteActive: true,
     tradeQuoteVersion: quoteVersion,
     tradeTurn: 'customer',
+    tradeNegotiationStartedAt: serverTimestamp(),
     tradeQuoteUpdatedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -410,6 +411,7 @@ async function seedActiveTradeQuote(
   ids,
   {
     inspectionAgeMinutes,
+    negotiationAgeMinutes = inspectionAgeMinutes,
     quoteAgeMinutes,
     turn = 'customer',
     workerAsk = 1500,
@@ -422,6 +424,9 @@ async function seedActiveTradeQuote(
       tradeStage: 'negotiating',
       inspectionCompletedAt: new Date(
         Date.now() - inspectionAgeMinutes * 60 * 1000,
+      ),
+      tradeNegotiationStartedAt: new Date(
+        Date.now() - negotiationAgeMinutes * 60 * 1000,
       ),
       tradeWorkerAsk: workerAsk,
       tradeQuoteActive: true,
@@ -715,6 +720,25 @@ try {
   console.log('PASS 10: Complex Repair requires customer approval, then explicit Inspection Completed, with no extra fee');
 
   {
+    const ids = await seedArrivedTradeCase('worker-finishes-paid-inspection', {
+      inspectionCompletedAt: new Date(),
+      stage: 'inspectionCompleted',
+    });
+    await assertFails(
+      finishWithoutRepair(ids, {
+        stage: 'inspectionFinished',
+        actorId: ids.customerId,
+      }),
+    );
+    await assertSucceeds(
+      finishWithoutRepair(ids, {
+        stage: 'inspectionFinished',
+        actorId: ids.workerId,
+      }),
+    );
+  }
+  console.log('PASS 10A: only the assigned worker can finish a completed paid inspection without repair');
+  {
     const ids = await seedArrivedTradeCase('decline-repair', {
       inspectionCompletedAt: new Date(),
       stage: 'inspectionCompleted',
@@ -730,9 +754,10 @@ try {
 
   {
     const ids = await seedArrivedTradeCase('timeout-too-early', {
-      inspectionCompletedAt: new Date(),
+      inspectionCompletedAt: new Date(Date.now() - 45 * 60 * 1000),
       stage: 'inspectionCompleted',
     });
+    await assertSucceeds(sendFirstRepairQuote(ids, 1500, 1));
     await assertFails(
       finishWithoutRepair(ids, {
         stage: 'repairNotAgreed',
@@ -742,8 +767,13 @@ try {
   }
   {
     const ids = await seedArrivedTradeCase('timeout-expired', {
-      inspectionCompletedAt: new Date(Date.now() - 31 * 60 * 1000),
+      inspectionCompletedAt: new Date(Date.now() - 60 * 60 * 1000),
       stage: 'inspectionCompleted',
+    });
+    await seedActiveTradeQuote(ids, {
+      inspectionAgeMinutes: 60,
+      negotiationAgeMinutes: 31,
+      quoteAgeMinutes: 0,
     });
     await assertSucceeds(
       finishWithoutRepair(ids, {
@@ -752,7 +782,7 @@ try {
       }),
     );
   }
-  console.log('PASS 12: Repair Not Agreed is blocked before 30 minutes and allowed after the server-side deadline');
+  console.log('PASS 12: Repair Not Agreed is blocked until 30 minutes after the first repair quote');
 
   {
     const ids = await seedArrivedTradeCase('quote-before-ten', {
@@ -812,7 +842,7 @@ try {
     });
     await assertFails(customerCounter(ids, 1000, 2));
   }
-  console.log('PASS 16: a fresh 10-minute quote timestamp cannot extend the absolute 30-minute window');
+  console.log('PASS 16: a fresh current-quote timestamp cannot extend the 30-minute negotiation window');
 
   console.log('\nTRADE PRICING + NEGOTIATION SECURITY TEST: PASSED');
 } finally {

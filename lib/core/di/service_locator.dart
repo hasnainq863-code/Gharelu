@@ -27,6 +27,7 @@ import '../../features/admin/data/services/firestore_admin_service.dart';
 import '../../features/financial/data/services/firestore_financial_service.dart';
 import '../../features/chat/presentation/controllers/booking_chat_controller.dart';
 import '../../features/notifications/data/services/firestore_notification_service.dart';
+import '../../features/notifications/data/services/local_notification_service.dart';
 import '../../features/notifications/data/services/push_notification_service.dart';
 import '../../features/notifications/presentation/controllers/notification_coordinator.dart';
 
@@ -41,6 +42,11 @@ Future<void> setupServiceLocator() async {
   if (!serviceLocator.isRegistered<PushNotificationService>()) {
     serviceLocator.registerLazySingleton<PushNotificationService>(
       PushNotificationService.new,
+    );
+  }
+  if (!serviceLocator.isRegistered<LocalNotificationService>()) {
+    serviceLocator.registerLazySingleton<LocalNotificationService>(
+      LocalNotificationService.new,
     );
   }
   if (!serviceLocator.isRegistered<AccountSettingsService>()) {
@@ -156,6 +162,7 @@ Future<void> setupServiceLocator() async {
     serviceLocator.registerLazySingleton<NotificationCoordinator>(
       () => NotificationCoordinator(
         pushService: serviceLocator<PushNotificationService>(),
+        localNotificationService: serviceLocator<LocalNotificationService>(),
         authController: serviceLocator<AuthController>(),
       ),
     );

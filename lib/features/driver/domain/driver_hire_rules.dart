@@ -1,3 +1,5 @@
+import '../../../shared/domain/regular_requirement_policy.dart';
+
 enum DriverHireDuration {
   oneDay,
   twoDays,
@@ -141,6 +143,11 @@ class DriverHireRules {
     required DriverHireArrangement arrangement,
     required int workingDayCount,
   }) {
+    final approved = RegularRequirementPolicy.minimum(
+      duration.name,
+      arrangement.name,
+    );
+    if (approved != null) return approved;
     final days = workingDayCount.clamp(1, 7).toInt();
     if (duration.isShort) return duration.dayUnits * minimumDailyRate;
     if (duration.isWeekly) {

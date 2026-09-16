@@ -2,14 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:servly/features/driver/domain/driver_hire_rules.dart';
 
 void main() {
-  test('short Regular Driver hire starts at Rs 2000 per working day', () {
+  test('short Regular Driver hire uses approved Part-time matrix', () {
     expect(
       DriverHireRules.minimumBudget(
         duration: DriverHireDuration.threeDays,
         arrangement: DriverHireArrangement.partTime,
         workingDayCount: 6,
       ),
-      6000,
+      4500,
     );
   });
 

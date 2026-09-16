@@ -147,12 +147,10 @@ class _BookingChatScreenState extends State<BookingChatScreen> {
     return Scaffold(
       resizeToAvoidBottomInset: true,
 
-      backgroundColor: isWorker
-          ? Colors.transparent
-          : AppColors.customerBackground,
+      backgroundColor: AppColors.customerBackground,
 
       body: ServlyBackground(
-        customerStyle: !isWorker,
+        customerStyle: true,
 
         child: SafeArea(
           child: Column(
@@ -306,21 +304,17 @@ class _ChatHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final primary = isWorker ? AppColors.primary : AppColors.customerPrimary;
+    final primary = AppColors.customerPrimary;
 
-    final primaryText = isWorker
-        ? AppColors.textPrimary
-        : AppColors.customerTextPrimary;
+    final primaryText = AppColors.customerTextPrimary;
 
-    final secondaryText = isWorker
-        ? AppColors.textSecondary
-        : AppColors.customerTextSecondary;
+    final secondaryText = AppColors.customerTextSecondary;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        isWorker ? 16 : ServlyCustomerMetrics.pageHorizontal,
+        ServlyCustomerMetrics.pageHorizontal,
         10,
-        isWorker ? 16 : ServlyCustomerMetrics.pageHorizontal,
+        ServlyCustomerMetrics.pageHorizontal,
         0,
       ),
 
@@ -331,7 +325,7 @@ class _ChatHeader extends StatelessWidget {
           // ==================================================================
           ServlyGlassIconButton(
             icon: Icons.arrow_back_ios_new_rounded,
-            customerStyle: !isWorker,
+            customerStyle: true,
             size: 45,
             tooltip: 'Go back',
             onPressed: onBack,
@@ -344,12 +338,10 @@ class _ChatHeader extends StatelessWidget {
           // ==================================================================
           Expanded(
             child: ServlyGlassSurface(
-              level: isWorker
-                  ? ServlyGlassLevel.liquid
-                  : ServlyGlassLevel.customerLiquid,
+              level: ServlyGlassLevel.customerLiquid,
 
-              radius: isWorker ? 21 : ServlyCustomerMetrics.liquidRadius,
-              blur: isWorker ? 23 : ServlyCustomerMetrics.liquidBlur,
+              radius: ServlyCustomerMetrics.liquidRadius,
+              blur: ServlyCustomerMetrics.liquidBlur,
 
               padding: const EdgeInsets.fromLTRB(11, 8, 12, 8),
 
@@ -365,17 +357,13 @@ class _ChatHeader extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
 
-                      gradient: isWorker
-                          ? AppGradients.primary
-                          : AppGradients.customerButton,
+                      gradient: AppGradients.customerButton,
 
                       border: Border.all(
                         color: Colors.white.withValues(alpha: 0.78),
                       ),
 
-                      boxShadow: isWorker
-                          ? AppShadows.blueGlow
-                          : AppShadows.customerGlow,
+                      boxShadow: AppShadows.customerGlow,
                     ),
 
                     child: const Icon(
@@ -406,7 +394,7 @@ class _ChatHeader extends StatelessWidget {
 
                           style: theme.textTheme.titleMedium?.copyWith(
                             color: primaryText,
-                            fontSize: isWorker ? 14.5 : 16,
+                            fontSize: 16,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.2,
                           ),
@@ -448,7 +436,7 @@ class _ChatHeader extends StatelessWidget {
 
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: secondaryText,
-                                  fontSize: isWorker ? 9.5 : 11,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -505,17 +493,15 @@ class _SafetyNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = isWorker ? AppColors.primary : AppColors.customerPrimary;
+    final primary = AppColors.customerPrimary;
 
-    final secondaryText = isWorker
-        ? AppColors.textSecondary
-        : AppColors.customerTextSecondary;
+    final secondaryText = AppColors.customerTextSecondary;
 
     return ServlyGlassSurface(
-      level: isWorker ? ServlyGlassLevel.card : ServlyGlassLevel.customerCard,
+      level: ServlyGlassLevel.customerCard,
 
-      radius: isWorker ? 17 : ServlyCustomerMetrics.compactCardRadius,
-      blur: isWorker ? 14 : ServlyCustomerMetrics.cardBlur,
+      radius: ServlyCustomerMetrics.compactCardRadius,
+      blur: ServlyCustomerMetrics.cardBlur,
       animateBorder: false,
 
       padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
@@ -543,7 +529,7 @@ class _SafetyNotice extends StatelessWidget {
 
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: secondaryText,
-                fontSize: isWorker ? 10.2 : 11.5,
+                fontSize: 11.5,
                 height: 1.35,
                 fontWeight: FontWeight.w500,
               ),
@@ -590,9 +576,7 @@ class _DateSeparator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = isWorker
-        ? AppColors.textSecondary
-        : AppColors.customerTextSecondary;
+    final textColor = AppColors.customerTextSecondary;
 
     return Center(
       child: Container(
@@ -601,7 +585,7 @@ class _DateSeparator extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
 
-          color: Colors.white.withValues(alpha: isWorker ? 0.32 : 0.38),
+          color: Colors.white.withValues(alpha: 0.38),
 
           border: Border.all(color: Colors.white.withValues(alpha: 0.62)),
         ),
@@ -611,7 +595,7 @@ class _DateSeparator extends StatelessWidget {
 
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
             color: textColor,
-            fontSize: isWorker ? 9.5 : 10.3,
+            fontSize: 10.3,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -652,15 +636,11 @@ class _MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = isWorker ? AppColors.primary : AppColors.customerPrimary;
+    final primary = AppColors.customerPrimary;
 
-    final incomingText = isWorker
-        ? AppColors.textPrimary
-        : AppColors.customerTextPrimary;
+    final incomingText = AppColors.customerTextPrimary;
 
-    final incomingMuted = isWorker
-        ? AppColors.textMuted
-        : AppColors.customerTextMuted;
+    final incomingMuted = AppColors.customerTextMuted;
 
     final maxWidth = MediaQuery.sizeOf(context).width * 0.76;
 
@@ -686,16 +666,14 @@ class _MessageBubble extends StatelessWidget {
           ),
 
           gradient: isMine
-              ? isWorker
-                    ? AppGradients.primary
-                    : AppGradients.customerButton
+              ? AppGradients.customerButton
               : LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: <Color>[
-                    Colors.white.withValues(alpha: isWorker ? 0.72 : 0.80),
+                    Colors.white.withValues(alpha: 0.80),
 
-                    primary.withValues(alpha: isWorker ? 0.07 : 0.08),
+                    primary.withValues(alpha: 0.08),
 
                     Colors.white.withValues(alpha: 0.68),
                   ],
@@ -732,7 +710,7 @@ class _MessageBubble extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: isMine ? Colors.white : incomingText,
 
-                  fontSize: isWorker ? 12.4 : 13.4,
+                  fontSize: 13.4,
                   height: 1.4,
 
                   fontWeight: FontWeight.w500,
@@ -757,7 +735,7 @@ class _MessageBubble extends StatelessWidget {
                         ? Colors.white.withValues(alpha: 0.72)
                         : incomingMuted,
 
-                    fontSize: isWorker ? 8.8 : 9.5,
+                    fontSize: 9.5,
 
                     fontWeight: FontWeight.w500,
                   ),
@@ -806,13 +784,9 @@ class _MessageComposer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textPrimary = isWorker
-        ? AppColors.textPrimary
-        : AppColors.customerTextPrimary;
+    final textPrimary = AppColors.customerTextPrimary;
 
-    final textMuted = isWorker
-        ? AppColors.textMuted
-        : AppColors.customerTextMuted;
+    final textMuted = AppColors.customerTextMuted;
 
     return SafeArea(
       top: false,
@@ -820,12 +794,10 @@ class _MessageComposer extends StatelessWidget {
       minimum: const EdgeInsets.fromLTRB(12, 4, 12, 9),
 
       child: ServlyGlassSurface(
-        level: isWorker
-            ? ServlyGlassLevel.liquid
-            : ServlyGlassLevel.customerLiquid,
+        level: ServlyGlassLevel.customerLiquid,
 
-        radius: isWorker ? 27 : ServlyCustomerMetrics.liquidRadius,
-        blur: isWorker ? 29 : ServlyCustomerMetrics.liquidBlur,
+        radius: ServlyCustomerMetrics.liquidRadius,
+        blur: ServlyCustomerMetrics.liquidBlur,
 
         padding: const EdgeInsets.fromLTRB(13, 7, 7, 7),
 
@@ -855,7 +827,7 @@ class _MessageComposer extends StatelessWidget {
 
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: textPrimary,
-                  fontSize: isWorker ? 12.5 : 13.5,
+                  fontSize: 13.5,
                   height: 1.38,
                 ),
 
@@ -881,7 +853,7 @@ class _MessageComposer extends StatelessWidget {
 
                   hintStyle: TextStyle(
                     color: textMuted.withValues(alpha: 0.86),
-                    fontSize: isWorker ? 11.8 : 12.2,
+                    fontSize: 12.2,
                   ),
                 ),
               ),
@@ -922,7 +894,7 @@ class _SendButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = isWorker ? AppColors.textMuted : AppColors.customerTextMuted;
+    final muted = AppColors.customerTextMuted;
 
     return Material(
       color: Colors.transparent,
@@ -947,16 +919,12 @@ class _SendButton extends StatelessWidget {
                       muted.withValues(alpha: 0.25),
                     ],
                   )
-                : isWorker
-                ? AppGradients.primary
                 : AppGradients.customerButton,
 
             border: Border.all(color: Colors.white.withValues(alpha: 0.78)),
 
             boxShadow: isSending
                 ? null
-                : isWorker
-                ? AppShadows.blueGlow
                 : AppShadows.customerGlow,
           ),
 
@@ -991,15 +959,11 @@ class _ChatLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final secondary = isWorker
-        ? AppColors.textSecondary
-        : AppColors.customerTextSecondary;
+    final secondary = AppColors.customerTextSecondary;
 
     return Center(
       child: ServlyGlassSurface(
-        level: isWorker
-            ? ServlyGlassLevel.liquid
-            : ServlyGlassLevel.customerLiquid,
+        level: ServlyGlassLevel.customerLiquid,
 
         radius: 23,
         blur: 22,
@@ -1054,15 +1018,11 @@ class _EmptyChat extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final primary = isWorker ? AppColors.primary : AppColors.customerPrimary;
+    final primary = AppColors.customerPrimary;
 
-    final primaryText = isWorker
-        ? AppColors.textPrimary
-        : AppColors.customerTextPrimary;
+    final primaryText = AppColors.customerTextPrimary;
 
-    final secondaryText = isWorker
-        ? AppColors.textSecondary
-        : AppColors.customerTextSecondary;
+    final secondaryText = AppColors.customerTextSecondary;
 
     return Center(
       child: Padding(
@@ -1077,9 +1037,7 @@ class _EmptyChat extends StatelessWidget {
               height: 82,
 
               child: ServlyGlassSurface(
-                level: isWorker
-                    ? ServlyGlassLevel.liquid
-                    : ServlyGlassLevel.customerLiquid,
+                level: ServlyGlassLevel.customerLiquid,
 
                 radius: 999,
                 blur: 24,
@@ -1115,7 +1073,7 @@ class _EmptyChat extends StatelessWidget {
 
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: secondaryText,
-                fontSize: isWorker ? 11.5 : 12.5,
+                fontSize: 12.5,
                 height: 1.45,
               ),
             ),
@@ -1145,13 +1103,9 @@ class _ChatError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primaryText = isWorker
-        ? AppColors.textPrimary
-        : AppColors.customerTextPrimary;
+    final primaryText = AppColors.customerTextPrimary;
 
-    final secondaryText = isWorker
-        ? AppColors.textSecondary
-        : AppColors.customerTextSecondary;
+    final secondaryText = AppColors.customerTextSecondary;
 
     final errorColor = Theme.of(context).colorScheme.error;
 
@@ -1160,9 +1114,7 @@ class _ChatError extends StatelessWidget {
         padding: const EdgeInsets.all(28),
 
         child: ServlyGlassSurface(
-          level: isWorker
-              ? ServlyGlassLevel.liquid
-              : ServlyGlassLevel.customerLiquid,
+          level: ServlyGlassLevel.customerLiquid,
 
           radius: 24,
           blur: 22,
@@ -1212,7 +1164,7 @@ class _ChatError extends StatelessWidget {
 
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: secondaryText,
-                  fontSize: isWorker ? 11 : 12,
+                  fontSize: 12,
                   height: 1.4,
                 ),
               ),
@@ -1253,12 +1205,10 @@ class _InlineError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final secondary = isWorker
-        ? AppColors.textSecondary
-        : AppColors.customerTextSecondary;
+    final secondary = AppColors.customerTextSecondary;
 
     return ServlyGlassSurface(
-      level: isWorker ? ServlyGlassLevel.card : ServlyGlassLevel.customerCard,
+      level: ServlyGlassLevel.customerCard,
 
       radius: 17,
       blur: 14,
@@ -1288,7 +1238,7 @@ class _InlineError extends StatelessWidget {
 
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: secondary,
-                fontSize: isWorker ? 10 : 11,
+                fontSize: 11,
               ),
             ),
           ),
